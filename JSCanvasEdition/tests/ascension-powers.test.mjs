@@ -8,8 +8,8 @@ import {createHarness,clearedGuardian} from './helpers.mjs';
 
 function setup(order=0){const h=createHarness(),g=h.create();g.reset();for(let n=1;n<=order;n++)h.N.Ascension.award(g.player,h.N.ASCENSION_TIERS[n].id,'legacy',1);return {...h,g};}
 function qualify(N,g){
-  g.player.level=640;for(const id of N.SPELL_IDS){g.player.weapons[id]=400;g.player.progress.mastery[id]=20;g.player.relics[N.WEAPONS[id].relic]=true;}
-  g.player.ascension.progress={completedWaves:200,guardians:200};g.stats.elites=1000;
+  g.player.level=900;for(const id of N.SPELL_IDS){g.player.weapons[id]=400;g.player.progress.mastery[id]=20;g.player.relics[N.WEAPONS[id].relic]=true;}
+  g.player.ascension.progress={completedWaves:499,guardians:499};g.stats.elites=1000;
 }
 function enemy(N,g,x=40,type='slime',elite=false){const e=new N.Enemy(g,type,x,0,g.nextId++,elite);e.maxHp=e.hp=1e8;e.spawnDelay=0;g.enemies.push(e);return e;}
 
@@ -26,10 +26,15 @@ test('school depth and total mastery remain independent gates after wave require
   const before=g.player.weapons.bolt;N.Ascension.evaluate(g.player,g);assert.equal(g.player.weapons.bolt,before);
 });
 test('all fifteen actual ordeals are completable once, preserve preparation and reload exact powers',()=>{
-  const {N,g,create}=setup();qualify(N,g);g.wave=200;clearedGuardian(g);const remaining=g.cycle.remaining,gold=g.player.gold;
+  const {N,g,create}=setup();qualify(N,g);g.wave=500;clearedGuardian(g);const remaining=g.cycle.remaining,gold=g.player.gold;
   for(let n=1;n<16;n++){
-    assert.equal(N.AscensionTrials.start(g),true,'start '+n);g.input.keys.add('KeyD');
-    for(let i=0;i<3300&&g.player.ascension.pendingTrial;i++){g.player.dash();g.update(1/60);}
+    if(n>1){const gap=N.ASCENSION_TIERS[n].earliestWave-N.ASCENSION_TIERS[n-1].earliestWave;g.wave+=gap;g.cycle.completedWave=g.wave;g.player.ascension.progress={completedWaves:g.wave,guardians:g.wave};}
+    assert.equal(N.AscensionTrials.start(g),true,'start '+n);const keys=['KeyD','KeyS','KeyA','KeyW'];let direction=0,hadWarning=false;g.input.keys.clear();g.input.keys.add(keys[direction]);
+    for(let i=0;i<3300&&g.player.ascension.pendingTrial;i++){
+      const warning=g.combat.hazards.active.length>0;
+      if(n>=4&&hadWarning&&!warning){direction=(direction+1)%keys.length;g.input.keys.clear();g.input.keys.add(keys[direction]);}
+      hadWarning=warning;g.player.dash();g.update(1/60);
+    }
     assert.equal(g.player.ascension.currentTier,N.ASCENSION_TIERS[n].id,'completed '+n);
     assert.equal(g.player.ascension.lastTrial.outcome,'completed');assert.equal(g.player.ascension.completedTrials.length,n);
     assert.ok(N.Ascension.valid(g.player.ascension));assert.equal(g.cycle.remaining,remaining);assert.equal(g.player.gold,gold);
@@ -88,12 +93,12 @@ test('National Mandate triggers from the real ritual, and principal/elite renewa
   assert.equal(healed,50+p.maxHp*.03);assert.equal(p.progress.aegisRemaining,6);e.hit(10);assert.equal(p.hp,healed);
 });
 test('advanced unfinished trials interrupt safely and malformed future completion IDs are rejected',()=>{
-  const {N,g,create}=setup(10);qualify(N,g);g.wave=200;clearedGuardian(g);assert.ok(N.AscensionTrials.start(g));g.checkpoint('intermission');
+  const {N,g,create}=setup(10);qualify(N,g);g.wave=500;clearedGuardian(g);assert.ok(N.AscensionTrials.start(g));g.checkpoint('intermission');
   const loaded=create();assert.ok(loaded.continueRun());assert.equal(loaded.player.ascension.currentTier,'s-minus');assert.equal(loaded.player.ascension.lastTrial.id,'trial-s-plus');assert.equal(loaded.player.ascension.lastTrial.outcome,'interrupted');
   const s=JSON.parse(JSON.stringify(loaded.player.ascension));s.completedTrials.push('trial-national-power');assert.equal(N.Ascension.valid(s),false);
 });
 test('world-origin rebasing cannot fabricate trial movement',()=>{
-  const {N,g}=setup(10);qualify(N,g);g.wave=200;g.player.x=999999;clearedGuardian(g);assert.ok(N.AscensionTrials.start(g));
+  const {N,g}=setup(10);qualify(N,g);g.wave=500;g.player.x=999999;clearedGuardian(g);assert.ok(N.AscensionTrials.start(g));
   g.input.keys.add('KeyD');g.update(1/60);assert.ok(g.player.x<10);assert.ok(g.player.ascension.pendingTrial.distance>0&&g.player.ascension.pendingTrial.distance<10);
 });
 test('Commanding Presence respects boss resistance while slowing ordinary foes',()=>{
@@ -109,4 +114,15 @@ test('an already-recognized weak legacy build keeps its tier and never compounds
     assert.equal(loaded.player.damage,damage);assert.equal(loaded.player.maxHp,hp);assert.equal(N.AscensionPower.profile(loaded.player).damage,2.25);
     loaded.checkpoint('wave');
   }
+});
+
+test('advanced trial movement proof rejects straight travel and tiny jitter, accepts substantial turns',()=>{
+  const {N,g}=setup(3);qualify(N,g);g.wave=500;clearedGuardian(g);assert.ok(N.AscensionTrials.start(g));
+  const t=g.player.ascension.pendingTrial,c=N.AscensionTrials.current(g);assert.ok(c.turns>0);
+  for(let i=0;i<20;i++)N.AscensionTrials.trackMovement(t,c,c.leg,0);
+  assert.equal(t.turns,0);for(let i=0;i<100;i++){N.AscensionTrials.trackMovement(t,c,0,1);N.AscensionTrials.trackMovement(t,c,0,-1);}assert.equal(t.turns,0);
+  t.elapsed=c.duration;t.distance=c.distance;g.stats.dashes=t.startDashes+c.dashes;
+  assert.equal(N.AscensionTrials.finish(g,'completed','Straight path'),false);
+  for(let i=0;i<c.turns;i++)N.AscensionTrials.trackMovement(t,c,i%2===0?0:c.leg,i%2===0?c.leg:0);
+  assert.equal(t.turns,c.turns);assert.ok(N.Ascension.valid(g.player.ascension));assert.ok(N.AscensionTrials.finish(g,'completed','All movement objectives met'));assert.equal(g.player.ascension.currentTier,'c-minus');
 });
