@@ -4,11 +4,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHarness,clearedGuardian} from './helpers.mjs';
 
-function ready(){const h=createHarness(),g=h.create();g.reset();g.wave=3;g.player.level=10;g.player.weapons.bolt=g.player.weapons.orbit=4;clearedGuardian(g);return {...h,g};}
+function ready(){const h=createHarness(),g=h.create();g.reset();g.wave=3;g.player.level=10;g.player.weapons.bolt=g.player.weapons.orbit=4;g.player.ascension.progress={completedWaves:2,guardians:2};clearedGuardian(g);return {...h,g};}
 test('all 16 stages have stable independent descriptors and implemented rank powers',()=>{
   const {N}=createHarness();assert.deepEqual(Array.from(N.ASCENSION_TIERS,t=>t.name),['-E','+E','-D','+D','-C','+C','-B','+B','-A','+A','-S','+S','Local Power','Areal Power','Big Power','National Power']);
   assert.equal(new Set(N.ASCENSION_TIERS.map(t=>t.id)).size,16);
-  assert.deepEqual(Array.from(N.ASCENSION_TIERS,t=>t.earliestWave),[1,2,3,4,6,9,13,19,27,37,51,69,91,119,153,196]);
+  assert.deepEqual(Array.from(N.ASCENSION_TIERS,t=>t.earliestWave),[1,4,8,14,23,35,50,70,95,125,160,205,260,325,400,490]);
   for(const t of N.ASCENSION_TIERS){assert.ok(t.accessibilityLabel&&t.crest&&t.theme&&t.achievement);assert.equal(t.progressionImplemented,true);assert.ok(t.power.damage>=1);for(const u of t.unlocks)assert.equal(u.implemented,true);}
 });
 test('requirements are pure, detailed, and cannot be replaced by extreme level or BUILD POWER',()=>{
@@ -40,4 +40,15 @@ test('tier and verified trial survive ordinary death, exact reload and JSON back
 });
 test('malformed, nonmonotonic and unbounded trial state is rejected',()=>{
   const {N,g}=ready();for(const mutate of [s=>s.currentTier='bogus',s=>s.unlockedTiers.push('e-plus'),s=>s.progress.guardians=Infinity,s=>s.completedTrials=['first-ember','first-ember'],s=>s.pendingTrial={id:'first-ember',elapsed:NaN},s=>s.legacyRecognition={schema:1}]){const s=JSON.parse(JSON.stringify(g.player.ascension));mutate(s);assert.equal(N.Ascension.valid(s),false);}
+});
+
+test('stockpiled power cannot chain Ascensions without new guardian-cleared waves',()=>{
+  const {N,g}=ready(),p=g.player; p.level=1000;for(const id of N.SPELL_IDS){p.weapons[id]=500;p.progress.mastery[id]=100;p.relics[N.WEAPONS[id].relic]=true;}
+  p.ascension.progress={completedWaves:500,guardians:500};g.stats.elites=1000;g.wave=500;
+  assert.ok(N.Ascension.award(p,'e-plus','legacy',500));
+  const gate=()=>N.Ascension.evaluate(p,g).requirements.find(r=>r.id==='wavesSinceAscension');
+  assert.equal(gate().current,0);assert.equal(gate().required,4);assert.equal(N.Ascension.evaluate(p,g).eligible,false);
+  assert.equal(N.Ascension.completedWave(g),false);assert.equal(p.ascension.progress.guardians,500);
+  for(let w=501;w<=504;w++){g.wave=w;assert.equal(N.Ascension.completedWave(g),true);assert.equal(N.Ascension.completedWave(g),false);}
+  assert.equal(gate().current,4);assert.equal(N.Ascension.evaluate(p,g).eligible,true);assert.equal(p.ascension.progress.guardians,504);
 });

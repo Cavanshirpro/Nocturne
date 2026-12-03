@@ -5,7 +5,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
   const names=['-E','+E','-D','+D','-C','+C','-B','+B','-A','+A','-S','+S','Local Power','Areal Power','Big Power','National Power'];
   const ids=['e-minus','e-plus','d-minus','d-plus','c-minus','c-plus','b-minus','b-plus','a-minus','a-plus','s-minus','s-plus','local-power','areal-power','big-power','national-power'];
   const legacyWaves=[1,4,8,14,22,32,45,60,78,99,124,151,187,225,275,335],legacyLevels=[1,4,8,12,18,26,35,45,60,75,95,115,140,170,210,260];
-  const waves=[1,2,3,4,6,9,13,19,27,37,51,69,91,119,153,196],levels=[1,8,18,28,42,60,82,110,145,185,235,295,365,445,535,640];
+  const waves=[1,4,8,14,23,35,50,70,95,125,160,205,260,325,400,490],levels=[1,10,22,35,52,74,100,132,172,218,275,342,425,515,620,740];
   const depth=[0,3,5,8,12,18,25,34,46,62,82,108,140,180,228,285],schools=[1,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9],trained=[0,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9];
   const mastery=[0,0,1,3,6,10,16,24,34,46,60,78,100,126,156,190],mastered=[0,0,1,2,2,3,3,4,4,5,5,6,6,7,8,9],evolved=[0,0,0,1,2,2,3,3,4,4,5,5,6,6,7,8];
   const damage=[1,1.18,1.38,1.62,1.9,2.25,2.65,3.12,3.7,4.4,5.25,6.3,7.6,9.2,11.2,13.7];
@@ -18,6 +18,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
     trainingRank:depth[order],
     requirements:Object.freeze(order===0?[]:[
       {id:'completedWaves',label:'Completed waves',required:waves[order]-1},
+      ...(order>1?[{id:'wavesSinceAscension',label:'New waves cleared since previous Ascension',required:waves[order]-waves[order-1]}]:[]),
       {id:'level',label:'Character level',required:levels[order]},
       {id:'schools',label:'Learned spell schools',required:schools[order]},
       {id:'trainedSchools',label:`Schools trained to rank ${depth[order]} or higher`,required:trained[order]},

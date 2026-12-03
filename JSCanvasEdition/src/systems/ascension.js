@@ -29,6 +29,9 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
     evaluate(p,g,tierId=this.next(p)?.id){
       const tier=by[tierId];if(!tier)return {eligible:false,requirements:[],missingRequirements:[],trialAvailable:false,advancementAvailable:false,implemented:false};
       const e=this.evidence(p,g,tier),legacy=p.ascension?.legacyRecognition,historical=legacy?.evidence||legacy||{};
+      // A stockpile can meet global gates, but only new victories after the preceding award count here.
+      const previousAward=p.ascension?.history?.find(h=>by[h.tier]?.order===tier.order-1);
+      e.wavesSinceAscension=previousAward?Math.max(0,e.completedWaves-previousAward.wave):0;
       const requirements=tier.requirements.map(r=>({...r,current:e[r.id]||0,completed:(e[r.id]||0)>=r.required,recognizedFromLegacy:!!legacy&&(r.id==='trainedSchools'?(legacy.schoolRanks?N.SPELL_IDS.filter(id=>legacy.schoolRanks[id]>=tier.trainingRank).length:0):r.id==='masteredSchools'?(historical.masteredSchools??historical.mastered??0):(historical[r.id]||0))>=r.required}));
       const previous=this.tier(p).order+1===tier.order,eligible=previous&&requirements.every(r=>r.completed),trialCompleted=p.ascension.completedTrials.includes(tier.trial);
       return {tierId,eligible,requirements,missingRequirements:requirements.filter(r=>!r.completed),trialAvailable:eligible&&tier.progressionImplemented&&!trialCompleted,advancementAvailable:eligible&&trialCompleted&&tier.progressionImplemented,implemented:tier.progressionImplemented,trialCompleted};
@@ -43,7 +46,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
       if(!this.award(p,tierId,'trial',g.wave))return false;
       const achievements=g.save.data.profile.achievements,id=by[tierId].achievement.id;if(!achievements.includes(id))achievements.push(id);g.checkpoint(N.WaveCycle.preparing(g)?'intermission':'wave');g.ui.banner(by[tierId].notification,'A RARE BREAKTHROUGH · '+by[tierId].theme.toUpperCase());return true;
     },
-    completedWave(g){const s=g.player.ascension;s.progress.completedWaves=Math.max(s.progress.completedWaves,g.wave);s.progress.guardians++;},
+    completedWave(g){const s=g.player.ascension;if(g.wave<=s.progress.completedWaves)return false;s.progress.completedWaves=g.wave;s.progress.guardians++;return true;},
     abortInterrupted(g){const s=g.player.ascension;if(!s.pendingTrial)return;const id=s.pendingTrial.id;s.pendingTrial=null;s.lastTrial={id,outcome:'interrupted',reason:'Trial interrupted by reload. Preparation restored; no reward granted.'};g.combat.clear();}
   };
 })();
