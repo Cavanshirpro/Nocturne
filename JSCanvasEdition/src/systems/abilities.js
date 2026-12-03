@@ -42,13 +42,13 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         g.combat.launchVolley({angle,count:12+rank*2+Math.floor(charge*8),span:Math.PI*2,damage:(1.3+.2*rank)*weight,speed:p.projectileSpeed*.85,range:510+rank*12,pierce:2+rank,source:'soulstorm',color:'#e6afd3',closed:true});
         g.combat.effect('ring',p.x,p.y,0,0,150,'#e6afd3',.5);
       }
-      N.AscensionPower.ritual(g);g.stats.specials=(g.stats.specials||0)+1;g.combat.sound(id);return true;
+      N.AscensionTrials.ritual(g,id,charge,target);N.AscensionPower.ritual(g);g.stats.specials=(g.stats.specials||0)+1;g.combat.sound(id);return true;
     }
     shield(){
       const g=this.game,p=g.player,q=p.progress;
       if(g.state!=='playing'||q.aegisRemaining>0||q.aegisTime>0)return false;
       q.aegis=q.aegisMax=(p.maxHp*.75+p.level*2)*(N.AscensionPower.order(p)>=9?1.2:1);N.AscensionPower.shield(p);q.aegisTime=2.5;q.aegisRemaining=8;
-      p.cast();g.stats.shields=(g.stats.shields||0)+1;g.combat.effect('ring',p.x,p.y-20,0,0,58,'#a5e1ff',.35);g.combat.sound('lock');return true;
+      N.AscensionTrials.shield(g);p.cast();g.stats.shields=(g.stats.shields||0)+1;g.combat.effect('ring',p.x,p.y-20,0,0,58,'#a5e1ff',.35);g.combat.sound('lock');return true;
     }
     jewel(value=34){
       if(!Number.isFinite(value)||value<=0)return;
@@ -60,7 +60,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     }
     transform(){
       const g=this.game,p=g.player,q=p.progress,boost=this.preview();
-      if(g.state!=='playing'||q.demonTime>0||boost.charges<1)return false;
+      if(g.state!=='playing'||p.ascension.pendingTrial?.arena||q.demonTime>0||boost.charges<1)return false;
       q.essence-=boost.cost;q.demonTime=q.demonDuration=boost.duration;q.demonPower=boost.power;q.demonSpeed=boost.speed;
       p.cast();g.stats.transformations=(g.stats.transformations||0)+1;
       g.ui.banner('DEMON WITCH',boost.charges+' ESSENCE CHARGE'+(boost.charges===1?'':'S')+' · '+N.fmt(boost.duration)+' SECONDS');

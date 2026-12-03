@@ -58,7 +58,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     }
     rebaseWorld(){
       const p=this.player;if(Math.abs(p.x)<1e6&&Math.abs(p.y)<1e6)return;
-      const ox=p.x,oy=p.y;const trial=p.ascension?.pendingTrial;if(trial){trial.lastX-=ox;trial.lastY-=oy;}this.worldOrigin.x+=ox;this.worldOrigin.y+=oy;p.x=p.y=0;this.camera.x=this.camera.y=0;
+      const ox=p.x,oy=p.y;const trial=p.ascension?.pendingTrial;if(trial){trial.lastX-=ox;trial.lastY-=oy;if(trial.arena){trial.arena.x-=ox;trial.arena.y-=oy;}}this.worldOrigin.x+=ox;this.worldOrigin.y+=oy;p.x=p.y=0;this.camera.x=this.camera.y=0;
       const lists=[this.enemies,this.loot,...['projectiles','hostile','hazards','areas','effects','remnants','numbers'].map(key=>this.combat[key].active)];
       for(const list of lists)for(const item of list){
         item.x-=ox;item.y-=oy;if(item.guardian)N.FinalGuardian.rebase(item,ox,oy);if(item.kind!=='slash'&&Number.isFinite(item.x2))item.x2-=ox;if(item.kind!=='slash'&&Number.isFinite(item.y2))item.y2-=oy;
@@ -290,7 +290,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       c.translate(-this.camera.x+N.fxRand(-amount,amount),-this.camera.y+N.fxRand(-amount,amount));
       this.drawGround(c);
       c.fillStyle=this.biome().color;c.fillRect(this.camera.x-this.viewWidth/2-20,this.camera.y-this.viewHeight/2-20,this.viewWidth+40,this.viewHeight+40);
-      N.Environment.ambient(this,c);N.Sanctum.draw(this,c);this.combat.drawGround(c);this.abilities.draw(c);
+      N.Environment.ambient(this,c);N.Sanctum.draw(this,c);this.combat.drawGround(c);N.AscensionTrials.draw(this,c);this.abilities.draw(c);
       for(const drop of this.loot) if(this.visible(drop.x,drop.y,30)) drop.draw(c);
       const list=this.renderList;list.length=0;
       for(const e of this.enemies) if(e.alive && this.visible(e.x,e.y,e.boss?250:120)) list.push(e);

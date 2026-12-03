@@ -1,61 +1,134 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later
 Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
 (() => {
-  'use strict';const N=window.Nocturne;
+  'use strict';const N=window.Nocturne,TAU=Math.PI*2;
+  const phase=(kind,name,limit,count,extra={})=>Object.freeze({kind,name,limit,count,...extra});
+  function phases(n){
+    if(n===1)return [];
+    const hold=1.1+Math.min(1.1,n*.07),charge=.4+Math.min(.35,n*.025);
+    const list=[phase('seal','Seal Conquest',24+n,2+Math.floor(n/6),{hold}),phase('ritual','Arcane Precision',30+n,2,{charge,spells:['slash','frostfall']})];
+    if(n>=3)list.push(phase('guard','Aegis Resonance',15+10*Math.floor((n-3)/4),1+Math.floor((n-3)/4)));
+    if(n>=4){const count=2+Math.floor(n/4);list.push(phase('echo','Guardian Echo',18+count*16,count,{charge,spells:['slash','frostfall','soulstorm']}));}
+    if(n>=8)list.push(phase('seal','Fractured Dominion',30+n,3+Math.floor(n/8),{hold:hold+.3}));
+    if(n>=12)list.push(phase('echo','Sovereign Core',18+6*16,6,{charge:.8,spells:['frostfall','soulstorm','slash']}));
+    return list;
+  }
   N.ASCENSION_TRIALS=Object.freeze(Object.fromEntries(N.ASCENSION_TIERS.slice(1).map(t=>{
-    const n=t.order,first=n===1,duration=first?20:20+n*2,distance=first?250:duration*(75+n*5),dashes=first?1:2+Math.ceil(n*.75),turns=n>=4?Math.ceil(n*.6):0,leg=140+n*6;
-    return [t.trial,Object.freeze({id:t.trial,tierId:t.id,name:first?'First Ember':t.name+' · '+t.power.name,
-      implemented:true,duration,distance,dashes,turns,leg,
-      warningEvery:first?4:4-n*.12,warningDelay:first?1.2:1.2-n*.025,radius:first?50:50+n*2,
-      description:first?'Move 250 units and dash once in 20 seconds. Warnings are nonlethal; being caught fails the trial.':`Survive ${duration} seconds, move ${distance} units and dash ${dashes} times.${turns?` Complete ${turns} substantial direction changes (each leg at least ${leg} units, turn at least 76 degrees); Aegis alone cannot block warnings.`:''} Cross seals and shock rings join aimed warnings. No XP, gold or enemies.`})];
+    const n=t.order,first=n===1,stages=Object.freeze(phases(n)),duration=first?20:stages.reduce((s,p)=>s+p.limit,0);
+    return [t.trial,Object.freeze({id:t.trial,tierId:t.id,name:first?'First Ember':t.name+' · '+t.power.name,implemented:true,duration,
+      distance:first?250:0,dashes:first?1:0,turns:0,leg:140+n*6,stages,arenaRadius:440,
+      warningEvery:first?4:Math.max(2.5,4-n*.1),warningDelay:first?1.2:Math.max(.8,1.25-n*.025),radius:first?50:50+n*2,
+      description:first?'Move 250 units and dash once in 20 seconds. Warnings are nonlethal; being caught fails the trial.':stages.map(p=>p.name+' ('+p.count+' objectives, '+p.limit+'s)').join(' → ')+'. Stay in the arena. Capture seals, aim charged rituals at the marked core, and time Aegis to the pulse. No XP, gold or loot.'
+    })];
   })));
+  const angleDelta=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
   N.AscensionTrials={
     current(g){return N.ASCENSION_TRIALS[g.player.ascension.pendingTrial?.id]||null;},
+    stage(g){const t=g.player.ascension.pendingTrial,c=this.current(g);return c?.stages[t?.arena?.index]||null;},
     start(g){
       const p=g.player,s=p.ascension,e=N.Ascension.evaluate(p,g),tier=N.Ascension.next(p),c=tier&&N.ASCENSION_TRIALS[tier.trial];
       if(!c||!N.WaveCycle.preparing(g)||g.state!=='playing'||!e.trialAvailable||s.pendingTrial||p.pendingLevels>0)return false;
-      g.combat.clear();g.abilities.cancel();s.pendingTrial={id:c.id,elapsed:0,distance:0,lastX:p.x,lastY:p.y,warningClock:0,startDashes:g.stats.dashes,turns:0,legX:0,legY:0,lastLegX:0,lastLegY:0};
-      g.ui.banner(c.name.toUpperCase(),c.turns?'CHANGE DIRECTION · EVADE WARNINGS · USE VEILSTEP':'MOVE THROUGH THE WARNINGS · USE VEILSTEP');g.checkpoint('intermission');return true;
+      g.combat.clear();g.abilities.cancel();
+      s.pendingTrial={id:c.id,elapsed:0,distance:0,lastX:p.x,lastY:p.y,warningClock:0,startDashes:g.stats.dashes,turns:0,legX:0,legY:0,lastLegX:0,lastLegY:0};
+      if(c.stages.length){s.pendingTrial.arena={x:p.x,y:p.y,index:0,time:0,progress:0,hold:0,armed:false};this.announce(g);}
+      else g.ui.banner(c.name.toUpperCase(),'MOVE THROUGH THE WARNINGS · USE VEILSTEP');
+      g.checkpoint('intermission');return true;
     },
-    meets(g,t,c){return t.distance>=c.distance&&g.stats.dashes-t.startDashes>=c.dashes&&(t.turns||0)>=c.turns;},
-    trackMovement(t,c,dx,dy){
-      t.distance+=Math.hypot(dx,dy);
-      if(!c.turns)return;
-      t.legX+=dx;t.legY+=dy;const length=Math.hypot(t.legX,t.legY);if(length<c.leg)return;
-      const x=t.legX/length,y=t.legY/length;
-      if(Math.hypot(t.lastLegX,t.lastLegY)>.9&&x*t.lastLegX+y*t.lastLegY<=.25)t.turns++;
-      t.lastLegX=x;t.lastLegY=y;t.legX=t.legY=0;
+    announce(g){const phase=this.stage(g);if(phase)g.ui.banner(phase.name.toUpperCase(),this.instruction(g));},
+    target(g){
+      const a=g.player.ascension.pendingTrial?.arena,s=this.stage(g);if(!a||!s)return null;
+      const angle=(a.index*.85+a.progress*2.4)+Math.PI/4;
+      const radius=s.kind==='seal'?180:s.kind==='echo'?220:150;
+      return {x:a.x+Math.cos(angle)*radius,y:a.y+Math.sin(angle)*radius,radius:s.kind==='seal'?68:30};
     },
+    requiredSpell(g){const a=g.player.ascension.pendingTrial?.arena,s=this.stage(g);return s?.spells?.[a.progress%s.spells.length];},
+    pulseAt(a){return 4+a.progress*10;},
+    instruction(g){
+      const t=g.player.ascension.pendingTrial,a=t?.arena,s=this.stage(g);
+      if(!a||!s)return '';
+      if(s.kind==='seal')return 'Hold the marked seal · '+a.progress+'/'+s.count+' · '+a.hold.toFixed(1)+'/'+s.hold.toFixed(1)+'s';
+      if(s.kind==='guard')return 'Stay inside the central circle · Aegis (E) in final 1.2s · '+a.progress+'/'+s.count+' · pulse '+Math.max(0,this.pulseAt(a)-a.time).toFixed(1)+'s';
+      return N.SPECIALS[this.requiredSpell(g)].name+' · charge '+Math.ceil(s.charge*100)+'% · aim at core · '+a.progress+'/'+s.count;
+    },
+    remaining(g){const a=g.player.ascension.pendingTrial?.arena,s=this.stage(g),c=this.current(g);return a&&s?Math.max(0,s.limit-a.time):Math.max(0,(c?.duration||0)-(g.player.ascension.pendingTrial?.elapsed||0));},
+    ritual(g,id,charge,target){
+      const t=g.player.ascension.pendingTrial,a=t?.arena,s=this.stage(g),p=g.player;
+      if(!a||!s||!['ritual','echo'].includes(s.kind)||a.progress>=s.count||id!==this.requiredSpell(g)||charge+1e-9<s.charge)return false;
+      const core=this.target(g),dx=core.x-p.x,dy=core.y-p.y,d=Math.hypot(dx,dy),angle=Math.atan2(target.y-p.y,target.x-p.x),rank=p.progress.arsenal[id];
+      let hit=false;
+      if(id==='slash')hit=d<=170+rank*10+charge*110+core.radius&&Math.abs(angleDelta(Math.atan2(dy,dx),angle))<=Math.PI*(.65+charge*.55)/2+Math.asin(Math.min(1,core.radius/(d||1)));
+      else if(id==='frostfall'){const r=Math.min(420,Math.hypot(target.x-p.x,target.y-p.y));hit=Math.hypot(core.x-p.x-Math.cos(angle)*r,core.y-p.y-Math.sin(angle)*r)<=110+rank*8+charge*70+core.radius;}
+      else { // Soulstorm is radial: require proximity to its calibrated resonance range.
+        hit=d<=240+charge*90;
+      }
+      if(!hit){g.ui.toast('Ritual missed the core.');return false;}
+      a.progress++;g.combat.effect('ring',core.x,core.y,0,0,70,'#e8c6ff',.5);
+      g.ui.toast('Core resonance '+a.progress+'/'+s.count);return true;
+    },
+    shield(g){
+      const a=g.player.ascension.pendingTrial?.arena,s=this.stage(g),p=g.player;
+      if(!a||s?.kind!=='guard'||a.progress>=s.count)return false;
+      const left=this.pulseAt(a)-a.time;
+      if(left>0&&left<=1.2&&Math.hypot(p.x-a.x,p.y-a.y)<=112){a.armed=true;return true;}return false;
+    },
+    meets(g,t,c){return c.stages.length?t.arena?.index===c.stages.length:t.elapsed>=c.duration&&t.distance>=c.distance&&g.stats.dashes-t.startDashes>=c.dashes;},
     finish(g,outcome,reason){
       const p=g.player,s=p.ascension,t=s.pendingTrial,c=this.current(g);if(!t||!c)return false;
-      if(!['completed','failed'].includes(outcome)||outcome==='completed'&&(!N.WaveCycle.preparing(g)||g.state!=='playing'||t.elapsed<c.duration||!this.meets(g,t,c)||!N.Ascension.evaluate(p,g,c.tierId).eligible))return false;
+      if(!['completed','failed'].includes(outcome)||outcome==='completed'&&(!N.WaveCycle.preparing(g)||g.state!=='playing'||!this.meets(g,t,c)||!N.Ascension.evaluate(p,g,c.tierId).eligible))return false;
       s.pendingTrial=null;s.lastTrial={id:c.id,outcome,reason};g.combat.clear();g.abilities.cancel();
-      if(outcome==='completed'){
-        if(!s.completedTrials.includes(c.id))s.completedTrials.push(c.id);
-        N.Ascension.advance(p,g,c.tierId);
-      }else g.ui.toast(c.name+': '+reason);
+      if(outcome==='completed'){if(!s.completedTrials.includes(c.id))s.completedTrials.push(c.id);N.Ascension.advance(p,g,c.tierId);}
+      else g.ui.toast(c.name+': '+reason);
       g.checkpoint('intermission');return true;
+    },
+    nextStage(g,t,c){
+      const a=t.arena;a.index++;a.time=0;a.progress=0;a.hold=0;a.armed=false;t.warningClock=0;g.combat.clear();g.abilities.cancel();
+      if(a.index===c.stages.length)return this.finish(g,'completed','All Ascension objectives mastered.');
+      this.announce(g);return true;
     },
     warnings(g,t,c){
       const p=g.player,n=N.ASCENSION_BY_ID[c.tierId].order,sequence=Math.floor(t.elapsed/c.warningEvery);
-      if(n>=4&&sequence%3===2){
-        g.combat.hazard(p.x,p.y,135+n*2,c.warningDelay,0,.18,{kind:'ring',inner:65,angle:Math.atan2(p.lastY,p.lastX),gap:1.2});
-      }else{
+      if(n>=4&&sequence%3===2)g.combat.hazard(p.x,p.y,135+n*2,c.warningDelay,0,.18,{kind:'ring',inner:65,angle:Math.atan2(p.lastY,p.lastX),gap:1.2});
+      else{
         g.combat.hazard(p.x,p.y,c.radius,c.warningDelay,0,.18);
-        if(n>=3&&sequence%3===1){
-          const a=Math.atan2(p.lastY,p.lastX)+Math.PI/2,d=c.radius*1.7;
-          for(const side of [-1,1])g.combat.hazard(p.x+Math.cos(a)*d*side,p.y+Math.sin(a)*d*side,c.radius,c.warningDelay,0,.18,{kind:'seal'});
-        }
+        if(n>=3&&sequence%3===1){const a=Math.atan2(p.lastY,p.lastX)+Math.PI/2,d=c.radius*1.7;for(const side of [-1,1])g.combat.hazard(p.x+Math.cos(a)*d*side,p.y+Math.sin(a)*d*side,c.radius,c.warningDelay,0,.18,{kind:'seal'});}
       }
     },
     update(g,dt){
       const p=g.player,t=p.ascension.pendingTrial,c=this.current(g);if(!t||!c)return;
-      t.elapsed=Math.min(c.duration,t.elapsed+dt);this.trackMovement(t,c,p.x-t.lastX,p.y-t.lastY);t.lastX=p.x;t.lastY=p.y;t.warningClock-=dt;
-      if(t.warningClock<=0&&t.elapsed<c.duration-1.5){this.warnings(g,t,c);t.warningClock=c.warningEvery;}
-      // Identical ring gaps and safe inner core to actual combat/rendering.
-      for(const h of g.combat.hazards.active)if(h.age+dt>=h.delay&&h.age<h.delay+h.duration&&N.Fields.contains(h,p)&&p.invulnerable<=0&&(c.turns>0||p.progress.aegisTime<=0)){this.finish(g,'failed','A warning caught you. Preparation is preserved; try again.');return;}
+      t.elapsed=Math.min(c.duration,t.elapsed+dt);t.distance+=Math.hypot(p.x-t.lastX,p.y-t.lastY);t.lastX=p.x;t.lastY=p.y;
+      const a=t.arena,s=this.stage(g);
+      if(a&&s){
+        a.time+=dt;
+        if(Math.hypot(p.x-a.x,p.y-a.y)>c.arenaRadius)return this.finish(g,'failed','You left the trial arena.');
+        if(a.time>s.limit)return this.finish(g,'failed',s.name+' time limit expired.');
+        if(s.kind==='seal'&&a.progress<s.count){
+          const core=this.target(g);
+          if(Math.hypot(p.x-core.x,p.y-core.y)<=core.radius-p.radius&&p.dashTimer<=0)a.hold+=dt;else a.hold=0;
+          if(a.hold>=s.hold){a.progress++;a.hold=0;g.ui.toast('Seal captured '+a.progress+'/'+s.count);}
+        }
+        if(s.kind==='guard'&&a.progress<s.count&&a.time>=this.pulseAt(a)){
+          if(!a.armed||p.progress.aegisTime<=0||Math.hypot(p.x-a.x,p.y-a.y)>112)return this.finish(g,'failed','Aegis pulse was not blocked in the central circle.');
+          a.progress++;a.armed=false;g.combat.effect('ring',a.x,a.y,0,0,112,'#a5e1ff',.5);
+        }
+      }
+      if(!a||s?.kind!=='guard'){
+        t.warningClock-=dt;
+        if(t.warningClock<=0&&(a||t.elapsed<c.duration-1.5)){this.warnings(g,t,c);t.warningClock=c.warningEvery;}
+        for(const h of g.combat.hazards.active)if(h.age+dt>=h.delay&&h.age<h.delay+h.duration&&N.Fields.contains(h,p)&&p.invulnerable<=0&&(a||p.progress.aegisTime<=0))return this.finish(g,'failed','A warning caught you. Preparation is preserved; try again.');
+      }
       g.combat.update(dt);
-      if(t.elapsed>=c.duration){const met=this.meets(g,t,c);this.finish(g,met?'completed':'failed',met?'Ascension ordeal mastered.':`Move ${c.distance} units, dash ${c.dashes} times${c.turns?` and make ${c.turns} substantial turns`:''}.`);}
+      if(a&&s&&a.progress>=s.count)return this.nextStage(g,t,c);
+      if(!a&&t.elapsed>=c.duration){const met=this.meets(g,t,c);return this.finish(g,met?'completed':'failed',met?'Ascension ordeal mastered.':'Move 250 units and use Veilstep once.');}
+    },
+    draw(g,c){
+      const a=g.player.ascension.pendingTrial?.arena,s=this.stage(g),trial=this.current(g);if(!a||!s)return;
+      c.save();c.lineWidth=3;c.strokeStyle='#d8bd83';c.setLineDash([9,7]);c.beginPath();c.arc(a.x,a.y,trial.arenaRadius,0,TAU);c.stroke();c.setLineDash([]);
+      const core=s.kind==='guard'?{x:a.x,y:a.y,radius:112}:this.target(g);
+      const color=s.kind==='guard'?'#a5e1ff':s.kind==='seal'?'#e6c98a':'#d8abef';c.strokeStyle=color;c.fillStyle=color+'22';c.beginPath();c.arc(core.x,core.y,core.radius,0,TAU);c.fill();c.stroke();
+      if(s.kind==='guard'){const left=this.pulseAt(a)-a.time;c.strokeStyle=left<=1.2?'#ffcc91':'#a5e1ff';c.lineWidth=5;c.beginPath();c.arc(core.x,core.y,core.radius+12,-Math.PI/2,-Math.PI/2+TAU*Math.max(0,Math.min(1,1-left/10)));c.stroke();}
+      else {c.beginPath();c.moveTo(core.x,core.y-20);c.lineTo(core.x+16,core.y);c.lineTo(core.x,core.y+20);c.lineTo(core.x-16,core.y);c.closePath();c.stroke();if(s.kind==='seal'){c.lineWidth=5;c.beginPath();c.arc(core.x,core.y,core.radius+8,-Math.PI/2,-Math.PI/2+TAU*Math.min(1,a.hold/s.hold));c.stroke();}}
+      c.font='bold 13px Arial';c.textAlign='center';c.fillStyle=color;c.fillText(s.kind==='seal'?'CAPTURE '+(a.progress+1)+'/'+s.count:s.kind==='guard'?'AEGIS PULSE':N.SPECIALS[this.requiredSpell(g)]?.name||'CORE',core.x,core.y-core.radius-15);
+      c.restore();
     }
   };
 })();

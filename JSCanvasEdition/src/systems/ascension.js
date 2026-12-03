@@ -16,6 +16,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
       if(s.pendingTrial!==null){const p=s.pendingTrial,tier=T[order+1],trial=tier&&N.ASCENSION_TRIALS?.[tier.trial];if(!trial||p?.id!==tier.trial||!['elapsed','distance','lastX','lastY','warningClock','startDashes'].every(k=>Number.isFinite(p[k]))||p.elapsed<0||p.elapsed>trial.duration||p.distance<0||p.warningClock<0||p.warningClock>trial.warningEvery||!count(p.startDashes))return false;
         // Old interrupted trials may omit the new movement proof; restore already aborts them.
         const movement=['turns','legX','legY','lastLegX','lastLegY'];
+        if(p.arena!==undefined){const a=p.arena,stage=trial.stages[a?.index];if(!a||!stage||!count(a.index)||!count(a.progress)||a.progress>stage.count||!['x','y','time','hold'].every(k=>Number.isFinite(a[k]))||a.time<0||a.time>stage.limit||a.hold<0||a.hold>(stage.hold||0)||typeof a.armed!=='boolean')return false;}
         if(movement.some(k=>p[k]!==undefined)&&(!count(p.turns)||!movement.slice(1).every(k=>Number.isFinite(p[k]))||Math.hypot(p.lastLegX,p.lastLegY)>1.000001||Math.hypot(p.legX,p.legY)>=trial.leg))return false;
       }
       if(s.lastTrial!==null&&(!['failed','interrupted','completed'].includes(s.lastTrial?.outcome)||!T.some(t=>t.trial===s.lastTrial.id)||typeof s.lastTrial.reason!=='string'||s.lastTrial.reason.length>180))return false;
