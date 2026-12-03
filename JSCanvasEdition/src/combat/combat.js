@@ -205,9 +205,10 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     number(x,y,text,color,crit=false){
       const n=this.numbers.acquire();if(n)Object.assign(n,{x:x+N.fxRand(-9,9),y,text,color,crit,life:.65,total:.65});
     }
-    update(dt){
+    update(dt,suppressAuto=false){
       const p=this.game.player;
       const sealed=p.progress.silenceTime>0;
+      if(!suppressAuto){
       this.cooldown-=dt;
       if(sealed)this.cooldown=Math.max(0,this.cooldown);
       if(!sealed&&this.cooldown<=0){const target=this.nearest();if(target){const interval=N.castInterval(p),casts=Math.max(1,Math.floor(-this.cooldown/interval)+1);this.fire(target,casts);this.cooldown+=casts*interval;}else this.cooldown=0;}
@@ -225,8 +226,9 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         if(sealed)this.spellTimers.halo=Math.max(0,this.spellTimers.halo);
         else if(this.spellTimers.halo<=0){const interval=N.haloInterval(p),casts=Math.max(1,Math.floor(-this.spellTimers.halo/interval)+1);if(this.cinderHalo(casts))this.spellTimers.halo+=casts*interval;else this.spellTimers.halo=0;}
       }
+      }
       this.updateAreas(dt);
-      if(!sealed)this.updateWisps();this.mapClock-=dt;
+      if(!sealed&&!suppressAuto)this.updateWisps();this.mapClock-=dt;
       if(this.mapClock<=0){this.mapClock=1;for(const [id,until] of this.wispHits)if(until<this.game.time-1)this.wispHits.delete(id);}
       const active=this.projectiles.active;
       for(let i=active.length-1;i>=0;i--){

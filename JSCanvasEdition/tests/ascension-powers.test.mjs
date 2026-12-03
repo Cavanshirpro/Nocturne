@@ -11,6 +11,36 @@ function qualify(N,g){
   g.player.level=900;for(const id of N.SPELL_IDS){g.player.weapons[id]=400;g.player.progress.mastery[id]=20;g.player.relics[N.WEAPONS[id].relic]=true;}
   g.player.ascension.progress={completedWaves:499,guardians:499};g.stats.elites=1000;
 }
+
+// Objective integration driver: uses real abilities and game updates. Positions are arranged
+// deterministically and ambient warnings disabled; separate tests exercise failure paths.
+function driveObjectiveTrial(N,g){
+  const A=N.AscensionTrials,p=g.player;
+  g.input.clear();
+  const tick=()=>{
+    const t=p.ascension.pendingTrial;if(!t)return;
+    t.warningClock=A.current(g).warningEvery;g.combat.hazards.clear();g.update(.1);
+  };
+  for(let i=0;i<12000&&p.ascension.pendingTrial;i++){
+    const a=p.ascension.pendingTrial.arena,s=A.stage(g);
+    if(s.kind==='seal'){
+      const core=A.target(g);p.x=core.x;p.y=core.y;tick();
+    }else if(s.kind==='guard'){
+      p.x=a.x;p.y=a.y;
+      if(A.pulseAt(a)-a.time<=1&&A.pulseAt(a)>a.time&&!a.armed)g.abilities.shield();
+      tick();
+    }else{
+      const core=A.target(g),id=A.requiredSpell(g);p.x=core.x-100;p.y=core.y;
+      if(p.progress.specialRemaining<=0&&!g.abilities.charging){assert.ok(g.abilities.select(id));assert.ok(g.abilities.begin());}
+      if(g.abilities.charging&&g.abilities.charge>=s.charge*1.2){
+        g.input.aim={active:true,x:(core.x-g.camera.x)*g.zoom+g.width/2,y:(core.y-g.camera.y)*g.zoom+g.height/2};
+        assert.ok(g.abilities.release());
+      }
+      tick();
+    }
+  }
+}
+
 function enemy(N,g,x=40,type='slime',elite=false){const e=new N.Enemy(g,type,x,0,g.nextId++,elite);e.maxHp=e.hp=1e8;e.spawnDelay=0;g.enemies.push(e);return e;}
 
 test('high wave, level and shallow ranks cannot replace depth, mastery and evolution',()=>{
@@ -29,12 +59,9 @@ test('all fifteen actual ordeals are completable once, preserve preparation and 
   const {N,g,create}=setup();qualify(N,g);g.wave=500;clearedGuardian(g);const remaining=g.cycle.remaining,gold=g.player.gold;
   for(let n=1;n<16;n++){
     if(n>1){const gap=N.ASCENSION_TIERS[n].earliestWave-N.ASCENSION_TIERS[n-1].earliestWave;g.wave+=gap;g.cycle.completedWave=g.wave;g.player.ascension.progress={completedWaves:g.wave,guardians:g.wave};}
-    assert.equal(N.AscensionTrials.start(g),true,'start '+n);const keys=['KeyD','KeyS','KeyA','KeyW'];let direction=0,hadWarning=false;g.input.keys.clear();g.input.keys.add(keys[direction]);
-    for(let i=0;i<3300&&g.player.ascension.pendingTrial;i++){
-      const warning=g.combat.hazards.active.length>0;
-      if(n>=4&&hadWarning&&!warning){direction=(direction+1)%keys.length;g.input.keys.clear();g.input.keys.add(keys[direction]);}
-      hadWarning=warning;g.player.dash();g.update(1/60);
-    }
+    assert.equal(N.AscensionTrials.start(g),true,'start '+n);
+    if(n===1){g.input.keys.add('KeyD');g.player.dash();for(let i=0;i<1220&&g.player.ascension.pendingTrial;i++)g.update(1/60);g.input.clear();}
+    else driveObjectiveTrial(N,g);
     assert.equal(g.player.ascension.currentTier,N.ASCENSION_TIERS[n].id,'completed '+n);
     assert.equal(g.player.ascension.lastTrial.outcome,'completed');assert.equal(g.player.ascension.completedTrials.length,n);
     assert.ok(N.Ascension.valid(g.player.ascension));assert.equal(g.cycle.remaining,remaining);assert.equal(g.player.gold,gold);
@@ -116,13 +143,45 @@ test('an already-recognized weak legacy build keeps its tier and never compounds
   }
 });
 
-test('advanced trial movement proof rejects straight travel and tiny jitter, accepts substantial turns',()=>{
+test('movement and arbitrary completion callbacks cannot bypass objective stages',()=>{
   const {N,g}=setup(3);qualify(N,g);g.wave=500;clearedGuardian(g);assert.ok(N.AscensionTrials.start(g));
-  const t=g.player.ascension.pendingTrial,c=N.AscensionTrials.current(g);assert.ok(c.turns>0);
-  for(let i=0;i<20;i++)N.AscensionTrials.trackMovement(t,c,c.leg,0);
-  assert.equal(t.turns,0);for(let i=0;i<100;i++){N.AscensionTrials.trackMovement(t,c,0,1);N.AscensionTrials.trackMovement(t,c,0,-1);}assert.equal(t.turns,0);
-  t.elapsed=c.duration;t.distance=c.distance;g.stats.dashes=t.startDashes+c.dashes;
+  const t=g.player.ascension.pendingTrial,c=N.AscensionTrials.current(g);assert.ok(c.stages.length>=4);
+  t.distance=1e6;t.elapsed=c.duration;g.stats.dashes+=100;
   assert.equal(N.AscensionTrials.finish(g,'completed','Straight path'),false);
-  for(let i=0;i<c.turns;i++)N.AscensionTrials.trackMovement(t,c,i%2===0?0:c.leg,i%2===0?c.leg:0);
-  assert.equal(t.turns,c.turns);assert.ok(N.Ascension.valid(g.player.ascension));assert.ok(N.AscensionTrials.finish(g,'completed','All movement objectives met'));assert.equal(g.player.ascension.currentTier,'c-minus');
+  assert.equal(t.arena.progress,0);assert.ok(N.Ascension.valid(g.player.ascension));
+  driveObjectiveTrial(N,g);assert.equal(g.player.ascension.currentTier,'c-minus');
+});
+test('seal capture requires uninterrupted dwell, not merely reaching or dashing through it',()=>{
+  const {N,g}=setup(1);qualify(N,g);g.wave=500;clearedGuardian(g);assert.ok(N.AscensionTrials.start(g));
+  const t=g.player.ascension.pendingTrial,a=t.arena,s=N.AscensionTrials.stage(g),core=N.AscensionTrials.target(g),p=g.player;
+  t.warningClock=4; p.x=core.x;p.y=core.y;g.update(.25);assert.equal(a.progress,0);assert.ok(a.hold>0);
+  p.x=a.x;p.y=a.y;g.update(.1);assert.equal(a.hold,0);
+  p.x=core.x;p.y=core.y;for(let i=0;i<Math.ceil(s.hold/.1)+1;i++){t.warningClock=4;g.update(.1);}
+  assert.equal(a.progress,1);
+});
+test('wrong or weak rituals cannot break a core; real charged aimed release can',()=>{
+  const {N,g}=setup(1);qualify(N,g);g.wave=500;clearedGuardian(g);assert.ok(N.AscensionTrials.start(g));
+  const A=N.AscensionTrials,p=g.player,t=p.ascension.pendingTrial;
+  // Arrange the preceding seal proof and advance through the ordinary update.
+  t.arena.progress=A.stage(g).count;t.warningClock=4;g.update(.01);
+  const core=A.target(g),a=t.arena;p.x=core.x-100;p.y=core.y;
+  g.input.aim={active:true,x:(core.x-g.camera.x)*g.zoom+g.width/2,y:(core.y-g.camera.y)*g.zoom+g.height/2};
+  assert.ok(g.abilities.select('slash'));assert.ok(g.abilities.begin());assert.ok(g.abilities.release());assert.equal(a.progress,0);
+  p.progress.specialRemaining=0;assert.ok(g.abilities.select('frostfall'));assert.ok(g.abilities.begin());g.abilities.update(1.2);assert.ok(g.abilities.release());assert.equal(a.progress,0);
+  p.progress.specialRemaining=0;assert.ok(g.abilities.select('slash'));assert.ok(g.abilities.begin());g.abilities.update(1.2);
+  g.input.aim={active:true,x:(p.x-100-g.camera.x)*g.zoom+g.width/2,y:(p.y-g.camera.y)*g.zoom+g.height/2};
+  assert.ok(g.abilities.release());assert.equal(a.progress,0);
+  p.progress.specialRemaining=0;assert.ok(g.abilities.begin());g.abilities.update(1.2);
+  g.input.aim={active:true,x:(core.x-g.camera.x)*g.zoom+g.width/2,y:(core.y-g.camera.y)*g.zoom+g.height/2};
+  assert.ok(g.abilities.release());assert.equal(a.progress,1);
+});
+test('arena escape and missed Aegis pulse fail without rewards or permanent vitality damage',()=>{
+  const {N,g}=setup(2);qualify(N,g);g.wave=500;clearedGuardian(g);const p=g.player,gold=p.gold,hp=p.hp,remaining=g.cycle.remaining;
+  assert.ok(N.AscensionTrials.start(g));p.x+=500;g.update(.01);
+  assert.equal(p.ascension.lastTrial.outcome,'failed');assert.equal(p.gold,gold);assert.equal(p.hp,hp);assert.equal(g.cycle.remaining,remaining);
+  assert.ok(N.AscensionTrials.start(g));const A=N.AscensionTrials,t=p.ascension.pendingTrial;
+  for(let i=0;i<2;i++){t.arena.progress=A.stage(g).count;t.warningClock=4;g.update(.01);}
+  assert.equal(A.stage(g).kind,'guard');assert.ok(g.abilities.shield());assert.equal(t.arena.armed,false);
+  for(let i=0;i<60&&p.ascension.pendingTrial;i++)g.update(.1);
+  assert.equal(p.ascension.lastTrial.outcome,'failed');assert.equal(p.gold,gold);assert.equal(p.ascension.currentTier,'d-minus');
 });
