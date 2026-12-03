@@ -7,7 +7,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
     if(n===1)return [];
     const hold=1.1+Math.min(1.1,n*.07),charge=.4+Math.min(.35,n*.025);
     const list=[phase('seal','Seal Conquest',24+n,2+Math.floor(n/6),{hold}),phase('ritual','Arcane Precision',30+n,2,{charge,spells:['slash','frostfall']})];
-    if(n>=3)list.push(phase('guard','Aegis Resonance',15+10*Math.floor((n-3)/4),1+Math.floor((n-3)/4)));
+    if(n>=3)list.push(phase('guard','Aegis Resonance',21+10*Math.floor((n-3)/4),1+Math.floor((n-3)/4)));
     if(n>=4){const count=2+Math.floor(n/4);list.push(phase('echo','Guardian Echo',18+count*16,count,{charge,spells:['slash','frostfall','soulstorm']}));}
     if(n>=8)list.push(phase('seal','Fractured Dominion',30+n,3+Math.floor(n/8),{hold:hold+.3}));
     if(n>=12)list.push(phase('echo','Sovereign Core',18+6*16,6,{charge:.8,spells:['frostfall','soulstorm','slash']}));
@@ -42,7 +42,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
       return {x:a.x+Math.cos(angle)*radius,y:a.y+Math.sin(angle)*radius,radius:s.kind==='seal'?68:30};
     },
     requiredSpell(g){const a=g.player.ascension.pendingTrial?.arena,s=this.stage(g);return s?.spells?.[a.progress%s.spells.length];},
-    pulseAt(a){return 4+a.progress*10;},
+    pulseAt(a){return (a.firstPulse||4)+a.progress*10;},
     instruction(g){
       const t=g.player.ascension.pendingTrial,a=t?.arena,s=this.stage(g);
       if(!a||!s)return '';
@@ -81,7 +81,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
       g.checkpoint('intermission');return true;
     },
     nextStage(g,t,c){
-      const a=t.arena;a.index++;a.time=0;a.progress=0;a.hold=0;a.armed=false;t.warningClock=0;g.combat.clear();g.abilities.cancel();
+      const a=t.arena;a.index++;a.time=0;a.progress=0;a.hold=0;a.armed=false;a.firstPulse=this.stage(g)?.kind==='guard'?Math.max(4,g.player.progress.aegisRemaining+1.5):4;t.warningClock=0;g.combat.clear();g.abilities.cancel();
       if(a.index===c.stages.length)return this.finish(g,'completed','All Ascension objectives mastered.');
       this.announce(g);return true;
     },
@@ -116,7 +116,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
         if(t.warningClock<=0&&(a||t.elapsed<c.duration-1.5)){this.warnings(g,t,c);t.warningClock=c.warningEvery;}
         for(const h of g.combat.hazards.active)if(h.age+dt>=h.delay&&h.age<h.delay+h.duration&&N.Fields.contains(h,p)&&p.invulnerable<=0&&(a||p.progress.aegisTime<=0))return this.finish(g,'failed','A warning caught you. Preparation is preserved; try again.');
       }
-      g.combat.update(dt);
+      g.combat.update(dt,!!a);
       if(a&&s&&a.progress>=s.count)return this.nextStage(g,t,c);
       if(!a&&t.elapsed>=c.duration){const met=this.meets(g,t,c);return this.finish(g,met?'completed':'failed',met?'Ascension ordeal mastered.':'Move 250 units and use Veilstep once.');}
     },
