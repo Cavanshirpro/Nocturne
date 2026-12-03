@@ -13,7 +13,11 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
       if(!Array.isArray(s.discoveredAspects)||s.discoveredAspects.length!==0)return false;
       if(!Array.isArray(s.history)||s.history.length>15||!s.history.every((h,i)=>h&&by[h.tier]?.order===i+1&&['legacy','trial'].includes(h.source)&&count(h.wave)))return false;
       if(s.history.length!==order)return false;
-      if(s.pendingTrial!==null){const p=s.pendingTrial,tier=T[order+1],trial=tier&&N.ASCENSION_TRIALS?.[tier.trial];if(!trial||p?.id!==tier.trial||!['elapsed','distance','lastX','lastY','warningClock','startDashes'].every(k=>Number.isFinite(p[k]))||p.elapsed<0||p.elapsed>trial.duration||p.distance<0||p.warningClock<0||p.warningClock>trial.warningEvery||!count(p.startDashes))return false;}
+      if(s.pendingTrial!==null){const p=s.pendingTrial,tier=T[order+1],trial=tier&&N.ASCENSION_TRIALS?.[tier.trial];if(!trial||p?.id!==tier.trial||!['elapsed','distance','lastX','lastY','warningClock','startDashes'].every(k=>Number.isFinite(p[k]))||p.elapsed<0||p.elapsed>trial.duration||p.distance<0||p.warningClock<0||p.warningClock>trial.warningEvery||!count(p.startDashes))return false;
+        // Old interrupted trials may omit the new movement proof; restore already aborts them.
+        const movement=['turns','legX','legY','lastLegX','lastLegY'];
+        if(movement.some(k=>p[k]!==undefined)&&(!count(p.turns)||!movement.slice(1).every(k=>Number.isFinite(p[k]))||Math.hypot(p.lastLegX,p.lastLegY)>1.000001||Math.hypot(p.legX,p.legY)>=trial.leg))return false;
+      }
       if(s.lastTrial!==null&&(!['failed','interrupted','completed'].includes(s.lastTrial?.outcome)||!T.some(t=>t.trial===s.lastTrial.id)||typeof s.lastTrial.reason!=='string'||s.lastTrial.reason.length>180))return false;
       if(s.legacyRecognition?.evidence&&!Object.values(s.legacyRecognition.evidence).every(count))return false;
       if(s.legacyRecognition?.schoolRanks&&!N.SPELL_IDS.every(id=>count(s.legacyRecognition.schoolRanks[id])))return false;
