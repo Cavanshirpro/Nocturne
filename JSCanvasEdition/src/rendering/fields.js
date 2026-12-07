@@ -72,7 +72,7 @@ function allied(c,g,a,count,busy,label){
  }else if(d.type==='rift'){
   c.strokeStyle=color+'90';for(let i=0;i<(busy?2:3);i++){const an=i*TAU/3-t*.55;c.beginPath();c.arc(a.x,a.y,r*(.22+i*.16),an,an+Math.PI*1.2);c.stroke();}if(!busy){for(let j=0;j<3;j++){const q=frozen?.6:(t*.4+j/3)%1,an=j*TAU/3-t*.55,rr=r*(.75-q*.6);c.fillStyle=color+'77';c.beginPath();c.arc(a.x+Math.cos(an)*rr,a.y+Math.sin(an)*rr,1.5,0,TAU);c.fill();}}c.fillStyle='#090e18e0';c.beginPath();c.ellipse(a.x,a.y,r*.12,r*.08,0,0,TAU);c.fill();
  }else if(d.type==='meteor'){
-  if(pre){const progress=clamp(a.age/Math.max(.01,a.delay),0,1);c.strokeStyle=color;c.beginPath();c.arc(a.x,a.y,r*.68,-Math.PI/2,-Math.PI/2+progress*TAU);c.stroke();c.beginPath();const fx=a.x+22*(1-progress),fy=a.y-65*(1-progress);c.moveTo(fx,fy);c.lineTo(a.x,a.y);c.stroke();c.fillStyle='#f0c297';c.beginPath();c.moveTo(fx-4,fy-5);c.lineTo(fx+4,fy-2);c.lineTo(fx+2,fy+4);c.lineTo(fx-3,fy+3);c.closePath();c.fill();}
+  if(pre){const progress=clamp(a.age/Math.max(.01,a.delay),0,1);c.strokeStyle=color;c.lineWidth=2;c.beginPath();c.arc(a.x,a.y,r*.82,-Math.PI/2,-Math.PI/2+progress*TAU);c.stroke();c.fillStyle='#17131e88';c.beginPath();c.ellipse(a.x,a.y,r*(.12+.25*progress),r*(.07+.13*progress),0,0,TAU);c.fill();}
   else{c.strokeStyle=color+'66';for(let i=0;i<bits;i++){const an=i*TAU/bits;c.beginPath();c.moveTo(a.x+Math.cos(an)*r*.25,a.y+Math.sin(an)*r*.25);c.lineTo(a.x+Math.cos(an+.1)*r*.7,a.y+Math.sin(an+.1)*r*.7);c.stroke();}}
  }else{
   if(!busy){c.strokeStyle=color+'25';c.lineWidth=5;for(let j=0;j<2;j++){const k=frozen?.5:(t*.25+j*.5)%1;c.beginPath();c.ellipse(a.x+(k-.5)*r*.5,a.y+j*12-6,r*.55,r*.16,-.15,0,Math.PI);c.stroke();}}c.globalAlpha=.8*(1-life);for(let i=0;i<(busy?2:4);i++){const an=i*TAU/4+t*.2;symbol(c,a.x+Math.cos(an)*r*.5,a.y+Math.sin(an)*r*.5,'feather',color,5);}
@@ -106,6 +106,21 @@ function draw(g,c){
  const labels=new Set([...hazards].sort((a,b)=>(contains(a,g.player)?-1:1)-(contains(b,g.player)?-1:1)||Math.hypot(a.x-g.player.x,a.y-g.player.y)-Math.hypot(b.x-g.player.x,b.y-g.player.y)).slice(0,2));
  for(const h of hazards)hostile(c,g,h,labels.has(h));
 }
+function meteorForeground(g,c){
+ // World-space descent drawn above actors, independently of the generic delivery effect pool.
+ c.save();c.globalCompositeOperation='source-over';
+ for(const {area:a} of plan(g)){
+  if(a.kind!=='meteor'||a.age>=a.delay)continue;
+  const q=clamp(a.age/Math.max(.01,a.delay),0,1);if(q<.18)continue;
+  const fall=clamp((q-.18)/.82,0,1),height=(1-fall*fall)*Math.min(240,120+a.radius*.55),x=a.x-height*.32,y=a.y-height;
+  const size=Math.min(25,8+a.radius*.1),color=a.evolved?'#ffdc93':'#ffb576';
+  c.globalAlpha=1;
+  if(!g.reducedMotion){c.fillStyle='#c36c4566';c.beginPath();c.moveTo(x-size,y);c.lineTo(x-38,y-100);c.lineTo(x+size,y-size*.3);c.closePath();c.fill();}
+  c.fillStyle='#50343a';c.strokeStyle=color;c.lineWidth=2;c.beginPath();c.moveTo(x-size*.8,y-size*.65);c.lineTo(x+size*.15,y-size);c.lineTo(x+size,y-size*.2);c.lineTo(x+size*.65,y+size*.7);c.lineTo(x-size*.35,y+size);c.lineTo(x-size,y+size*.2);c.closePath();c.fill();c.stroke();
+  c.strokeStyle=color;c.lineWidth=1.5;c.beginPath();c.moveTo(x-size*.6,y-size*.5);c.lineTo(x,y);c.lineTo(x+size*.55,y-size*.45);c.moveTo(x,y);c.lineTo(x-size*.15,y+size*.7);c.stroke();
+ }
+ c.restore();
+}
 function foreground(g,c){
  // Redraw exact dangerous rims after projectiles/particles so urgent geometry
  // cannot be buried by allied effects. No fill is added over a safe gap.
@@ -122,5 +137,5 @@ function hud(g,c){
  if(!threat)return;const d=info(threat,true),text=d.name+' · '+(d.phase==='warning'?d.remaining.toFixed(1)+'s · ':'')+d.effect;
  const {width,x,y}=statusLayout(g);c.save();c.fillStyle='#201822f0';c.fillRect(x-width/2,y-13,width,26);c.strokeStyle=d.color;c.lineWidth=1;c.strokeRect(x-width/2,y-13,width,26);c.fillStyle=d.color;c.textAlign='center';c.font='bold 10px Arial';c.fillText(text,x,y+3,width-12);c.restore();
 }
-N.Fields={styles,info,phase,stage,contains,plan,allied,hostile,draw,foreground,statusLayout,hud};
+N.Fields={styles,info,phase,stage,contains,plan,allied,hostile,draw,meteorForeground,foreground,statusLayout,hud};
 })();

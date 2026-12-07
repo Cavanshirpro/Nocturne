@@ -584,6 +584,13 @@ test('meteor warns before striking; its evolution produces two damaging pulses',
   const e=new N.Enemy(g,'gargoyle',100,0,1);e.hp=e.maxHp=1000;g.enemies=[e];g.hash.insert(e);g.combat.meteor();g.combat.update(.64);assert.equal(e.hp,1000);
   g.combat.update(.02);const first=e.hp;assert.ok(first<1000);g.combat.update(.14);assert.ok(e.hp<first);assert.equal(e.burn,3);assert.equal(g.combat.areas.active[0].pulses,2);
 });
+test('Solar Ruin processes both scheduled impacts even in one coarse update',()=>{
+  const g=create();g.reset();const p=g.player;p.weapons.meteor=4;p.relics.sunstone=true;p.critChance=0;g.combat.cooldown=99;g.combat.spellTimers.meteor=99;
+  const e=new N.Enemy(g,'gargoyle',100,0,1);e.hp=e.maxHp=1000;g.enemies=[e];g.hash.insert(e);g.combat.meteor();g.combat.updateAreas(.81);
+  assert.equal(g.combat.areas.active[0].pulses,2);assert.ok(e.hp<1000);assert.equal(e.burn,3);
+  assert.equal(g.combat.effects.active.filter(f=>f.kind==='meteorImpact').length,1);assert.equal(g.combat.effects.active.filter(f=>f.kind==='solarShock').length,1);
+  const hp=e.hp;g.combat.updateAreas(.4);assert.equal(e.hp,hp);assert.equal(g.combat.areas.active.length,0);
+});
 test('Soul Lance hits foes in its line and leaves off-axis foes untouched',()=>{
   const g=create();g.reset();g.player.weapons.lance=4;g.player.relics.soulchain=true;g.player.critChance=0;
   const line=new N.Enemy(g,'gargoyle',100,0,1),next=new N.Enemy(g,'gargoyle',180,0,2),off=new N.Enemy(g,'gargoyle',180,150,3);g.enemies=[line,next,off];

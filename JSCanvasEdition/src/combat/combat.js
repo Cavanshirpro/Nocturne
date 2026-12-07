@@ -189,7 +189,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       Object.assign(area,{kind,x,y,radius,delay,duration,damage,rank,evolved,weight,age:0,tick:0,pulses:0});return area;
     }
     meteor(weight=1){const p=this.game.player,target=this.nearest(p,370+12*(p.weapons.meteor-1));if(!target)return;
-      this.addArea('meteor',target.x,target.y,65+7*p.weapons.meteor,.65,.3,p.damage*(1.25+.22*p.weapons.meteor),p.weapons.meteor,p.evolved('meteor'),weight);this.emit('meteor',target);}
+      this.addArea('meteor',target.x,target.y,65+7*p.weapons.meteor,.65,.3,p.damage*(1.25+.22*p.weapons.meteor),p.weapons.meteor,p.evolved('meteor'),weight);this.emit('meteor');}
     lance(weight=1){
       const p=this.game.player,target=this.nearest(p,400+14*(p.weapons.lance-1));if(!target)return;
       const angle=Math.atan2(target.y-p.y,target.x-p.x),range=410+14*(p.weapons.lance-1),x=p.x+Math.cos(angle)*range,y=p.y+Math.sin(angle)*range,width=9+p.weapons.lance*2;
@@ -200,11 +200,29 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     thorn(weight=1){const p=this.game.player,rank=p.weapons.thorn;this.addArea('thorn',p.x-p.lastX*55,p.y-p.lastY*55,74+rank*6+(p.evolved('thorn')?15:0),.12,3.2,p.damage*(.25+.07*rank),rank,p.evolved('thorn'),weight);this.emit('thorn',{x:p.x-p.lastX*55,y:p.y-p.lastY*55});this.sound('thorn');}
     rift(weight=1){const p=this.game.player,target=this.nearest(p,350+10*(p.weapons.rift-1));if(!target)return;this.addArea('rift',target.x,target.y,90+p.weapons.rift*7,.2,2.2,p.damage*(.25+.08*p.weapons.rift),p.weapons.rift,p.evolved('rift'),weight);this.emit('rift',target);this.sound('rift');}
     veilBloom(p){this.addArea('veil',p.x,p.y,42+8*p.progress.talents.veil,0,.7,0,1,false,1);}
+    updateMeteor(a){
+      const p=this.game.player,limit=a.evolved?2:1;
+      // Absolute impact times prevent a coarse update or resumed checkpoint from dropping the second pulse.
+      while(a.pulses<limit&&a.age+1e-9>=a.delay+a.pulses*.14){
+        const second=a.pulses===1;
+        this.game.hash.query(a.x-a.radius-70,a.y-a.radius-70,a.x+a.radius+70,a.y+a.radius+70,this.areaCandidates);
+        for(const e of this.areaCandidates){
+          if(!e.alive||e.spawnDelay>0||N.dist2(e,a)>(a.radius+e.radius)**2)continue;
+          const roll=N.critRoll(p);e.hit(a.damage*a.weight*roll.multiplier,roll.crit,0,0,'meteor');
+          if(a.evolved&&e.alive)N.applyBurn(e,3,p.damage*.15*a.weight,'meteor');
+        }
+        a.pulses++;this.sound('meteor',a.x);
+        this.burst(a.x,a.y-6,second?8:18,second?'#f4dfaa':'#f1b283');
+        this.effect(second?'solarShock':'meteorImpact',a.x,a.y,0,0,a.radius,second?'#f4dfaa':'#efbd8e',second?.3:.32);
+      }
+    }
     updateAreas(dt){
       const p=this.game.player;
       for(let i=this.areas.active.length-1;i>=0;i--){
-        const a=this.areas.active[i];a.age+=dt;if(a.age<a.delay)continue;a.tick-=dt;
-        const expires=a.age>=a.delay+a.duration,pulse=a.tick<=0&&(a.kind!=='meteor'||a.pulses===0||a.evolved&&a.pulses===1),final=expires&&a.kind==='rift'&&a.evolved;
+        const a=this.areas.active[i];a.age+=dt;
+        if(a.kind==='meteor'){this.updateMeteor(a);if(a.age>=a.delay+a.duration)this.areas.release(i);continue;}
+        if(a.age<a.delay)continue;a.tick-=dt;
+        const expires=a.age>=a.delay+a.duration,pulse=a.tick<=0,final=expires&&a.kind==='rift'&&a.evolved;
         this.game.hash.query(a.x-a.radius-70,a.y-a.radius-70,a.x+a.radius+70,a.y+a.radius+70,this.areaCandidates);
         for(const e of this.areaCandidates){
           if(!e.alive||e.spawnDelay>0||N.dist2(e,a)>(a.radius+e.radius)**2)continue;
@@ -213,9 +231,8 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
           if(a.damage>0){const roll=N.critRoll(p);e.hit((a.damage*(final?2.3:1))*a.weight*roll.multiplier,roll.crit,0,0,a.kind);}
           if(a.kind==='thorn'||a.kind==='veil')e.slow=Math.max(e.slow,1.2);
           if(a.kind==='thorn'&&a.evolved&&a.pulses===0)e.frozen=Math.max(e.frozen,e.boss?.04:.25);
-          if(a.kind==='meteor'&&a.evolved&&e.alive)N.applyBurn(e,3,p.damage*.15*a.weight,'meteor');
         }
-        if(pulse){a.tick=a.kind==='meteor'?.14:a.kind==='thorn'?.65:.5;a.pulses++;if(a.kind==='meteor'){this.sound('meteor');this.burst(a.x,a.y-6,18,'#f1b283');this.effect('ring',a.x,a.y,0,0,a.radius,'#efbd8e',.35);if(a.evolved)this.effect('ring',a.x,a.y,0,0,a.radius*1.12,'#f4dfaa',.5);}}
+        if(pulse){a.tick=a.kind==='thorn'?.65:.5;a.pulses++;}
         if(expires)this.areas.release(i);
       }
     }
@@ -359,8 +376,15 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         if(!this.game.visible(b.x,b.y,30))continue;
         N.Appearance.projectile(c,b,this.game,true);
       }
+      N.Fields.meteorForeground(this.game,c);
       for(const e of this.effects.active){
         c.globalAlpha=e.life/e.total;c.strokeStyle=e.color;c.lineWidth=2;
+        if(e.kind==='meteorImpact'||e.kind==='solarShock'){
+          if(!this.game.visible(e.x,e.y,e.radius))continue;
+          const t=1-e.life/e.total,solar=e.kind==='solarShock';c.save();c.globalCompositeOperation='source-over';
+          c.strokeStyle=e.color;c.lineWidth=solar?2:3;c.globalAlpha=(1-t)*.8;c.beginPath();c.arc(e.x,e.y,Math.max(1,e.radius*(.15+.85*t)),0,Math.PI*2);c.stroke();
+          if(!solar&&t<.28){c.globalAlpha=.22*(1-t/.28);c.fillStyle=e.color;c.beginPath();c.arc(e.x,e.y,e.radius,0,Math.PI*2);c.fill();}c.restore();continue;
+        }
         if(N.Presentation.effect(c,e,this.game))continue;
         if(e.kind==='slash'){const t=1-e.life/e.total;c.lineWidth=2+5*(1-t);for(let j=0;j<3;j++){c.beginPath();c.arc(e.x,e.y,Math.max(1,e.radius*(.55+t*.45)-j*10),e.x2-e.y2/2,e.x2+e.y2/2);c.stroke();}}
         else if(e.kind==='delivery'){const t=1-e.life/e.total,x=e.x+(e.x2-e.x)*t,y=e.y+(e.y2-e.y)*t-Math.sin(t*Math.PI)*35;c.fillStyle=e.color;c.beginPath();c.arc(x,y,3,0,Math.PI*2);c.fill();c.lineWidth=1;c.beginPath();c.moveTo(x,y);c.lineTo(x-(e.x2-e.x)*.08,y-(e.y2-e.y)*.08);c.stroke();}
