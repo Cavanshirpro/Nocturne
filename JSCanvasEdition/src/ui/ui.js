@@ -189,9 +189,10 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       document.getElementById('demon-preview').textContent=active?'Banking '+N.fmt(q.essence)+' essence for your next form':boost.charges?N.fmt(boost.duration)+'s · ×'+N.fmt(boost.power)+' damage · ×'+N.fmt(boost.speed)+' speed':'Collect jewels. Transform when you choose.';
       document.getElementById('special-button').textContent=a.icon+' '+a.name.toUpperCase();document.getElementById('special-button').disabled=g.state!=='playing'||q.silenceTime>0;document.getElementById('special-text').textContent=g.abilities.focusing()?(g.abilities.focusTarget?'LOCKED · '+Math.round(g.abilities.charge/1.2*100)+'% · RELEASE':'AIM AT A FOE · Z RETARGET'):q.silenceTime>0?'SEALED '+q.silenceTime.toFixed(1)+'s · DASH / AEGIS':g.abilities.charging?'CHARGING '+Math.round(g.abilities.charge/1.2*100)+'%':q.specialRemaining>0?q.specialRemaining.toFixed(1)+'s RECOVERY':q.special==='lunarFocus'?'RMB HOLD · AIM / Z RETARGET':'RMB HOLD / Q · READY';
       const shieldButton=document.getElementById('shield-button');
-      shieldButton.disabled=g.state!=='playing'||q.aegisRemaining>0;
-      shieldButton.textContent=q.aegisTime>0?'AEGIS ACTIVE':'E · AEGIS';
-      document.getElementById('shield-text').textContent=q.aegisTime>0?N.fmt(q.aegis)+' SHIELD · '+q.aegisTime.toFixed(1)+'s':q.aegisRemaining>0?q.aegisRemaining.toFixed(1)+'s RECOVERY':'READY · '+N.fmt(p.maxHp*.75+p.level*2)+' SHIELD';
+      const guard=N.AscensionTrials.guardState(g);
+      shieldButton.disabled=g.state!=='playing'||q.aegisRemaining>0||!!guard&&!guard.canCast;
+      shieldButton.textContent=guard?(guard.canCast?'E · BLOCK PULSE':guard.code==='armed'?'PULSE ARMED':'E · WAIT FOR WINDOW'):q.aegisTime>0?'AEGIS ACTIVE':'E · AEGIS';
+      document.getElementById('shield-text').textContent=guard?guard.title:q.aegisTime>0?N.fmt(q.aegis)+' SHIELD · '+q.aegisTime.toFixed(1)+'s':q.aegisRemaining>0?q.aegisRemaining.toFixed(1)+'s RECOVERY':'READY · '+N.fmt(p.maxHp*.75+p.level*2)+' SHIELD';
       document.getElementById('shield-fill').style.width=N.clamp(q.aegisTime>0?q.aegis/q.aegisMax*100:(1-q.aegisRemaining/8)*100,0,100)+'%';
       const boss=g.boss;h['boss-hud'].hidden=!boss?.alive||['title','chronicle','saves'].includes(g.state);
       if(boss?.alive){h['boss-fill'].style.width=`${Math.max(0,boss.hp/boss.maxHp)*100}%`;h['boss-hp'].textContent=`${N.fmt(Math.ceil(boss.hp))} / ${N.fmt(Math.ceil(boss.maxHp))}`;h['boss-phase'].textContent=boss.guardian?N.FinalGuardian.label(boss):boss.hp<boss.maxHp*.45?'ENRAGED · '+boss.type.toUpperCase():boss.type==='overlord'?'ASH OVERLORD':'HOLLOW WARDEN';}

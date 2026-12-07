@@ -92,7 +92,9 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     }
     shield(){
       const g=this.game,p=g.player,q=p.progress;
-      if(g.state!=='playing'||q.aegisRemaining>0||q.aegisTime>0)return false;
+      if(g.state!=='playing')return false;
+      const guard=N.AscensionTrials.guardState(g);if(guard&&!guard.canCast){if(guard.code!=='armed')g.ui.toast(guard.hint);return false;}
+      if(q.aegisRemaining>0||q.aegisTime>0)return false;
       q.aegis=q.aegisMax=(p.maxHp*.75+p.level*2)*(N.AscensionPower.order(p)>=9?1.2:1);N.AscensionPower.shield(p);q.aegisTime=2.5;q.aegisRemaining=8;
       N.AscensionTrials.shield(g);p.cast();g.stats.shields=(g.stats.shields||0)+1;g.combat.effect('ring',p.x,p.y-20,0,0,58,'#a5e1ff',.35);g.combat.sound('lock');return true;
     }

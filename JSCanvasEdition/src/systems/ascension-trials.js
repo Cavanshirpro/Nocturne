@@ -22,6 +22,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
       description:stages.map(p=>p.benchmark?p.name+' (5× normal boss attack budget)':p.name+' ('+p.count+' objectives, '+p.limit+'s)').join(' → ')+'. Stay in the arena. Capture seals, aim charged rituals at the marked core, and time Aegis to the pulse. Defeat the Legion and its commander with real spells and three integrity charges. Guardians alternate attacks with exposed counter windows; stay inside the shrinking arena at higher ranks. No XP, gold or loot.'
     })];
   })));
+  const GUARD_WINDOW=1.2,GUARD_INTERVAL=10;
   const angleDelta=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
   N.AscensionTrials={
     current(g){return N.ASCENSION_TRIALS[g.player.ascension.pendingTrial?.id]||null;},
@@ -48,14 +49,22 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
       return {x:a.x+Math.cos(angle)*radius,y:a.y+Math.sin(angle)*radius,radius:s.kind==='seal'?68:30};
     },
     requiredSpell(g){const a=g.player.ascension.pendingTrial?.arena,s=this.stage(g);return s?.spells?.[a.progress%s.spells.length];},
-    pulseAt(a){return (a.firstPulse||4)+a.progress*10;},
+    pulseAt(a){return (a.firstPulse||4)+a.progress*GUARD_INTERVAL;},
     guardTarget(g){const a=g.player.ascension.pendingTrial.arena,angle=a.index*.85+a.progress*2.4;return {x:a.x+Math.cos(angle)*155,y:a.y+Math.sin(angle)*155,radius:80};},
+    guardState(g){
+      const p=g.player,a=p.ascension.pendingTrial?.arena,s=this.stage(g);if(!a||s?.kind!=='guard'||a.progress>=s.count)return null;
+      const ward=this.guardTarget(g),q=p.progress,left=Math.max(0,this.pulseAt(a)-a.time),distance=Math.hypot(p.x-ward.x,p.y-ward.y),inside=distance<=ward.radius,window=left>0&&left<=GUARD_WINDOW+1e-9,active=q.aegisTime>0&&q.aegis>0,ready=q.aegisRemaining<=0&&q.aegisTime<=0;
+      const code=a.armed&&active?(inside?'armed':'return'):!inside?'move':!window?'wait':!ready?'recovery':'cast';
+      const title={move:'ENTER THE WARD',wait:'WAIT INSIDE THE WARD',cast:'PRESS E NOW',armed:'AEGIS ARMED · HOLD POSITION',return:'RETURN TO THE WARD',recovery:'AEGIS RECOVERING'}[code];
+      const hint={move:'Move into the blue circle. Do not cast yet.',wait:'Stay inside. Cast when the final 1.2s window opens.',cast:'Press E or tap Aegis before the pulse.',armed:'Stay inside until the pulse strikes.',return:'Keep your shield active and return before impact.',recovery:'Shield is not ready. Stay inside the ward.'}[code];
+      return {ward,left,distance,inside,window,active,ready,code,title,hint,canCast:code==='cast',current:a.progress+1,completed:a.progress,count:s.count,windowTime:GUARD_WINDOW,cycleTime:a.progress?GUARD_INTERVAL:(a.firstPulse||4),cooldown:q.aegisRemaining};
+    },
     instruction(g){
       const t=g.player.ascension.pendingTrial,a=t?.arena,s=this.stage(g);
       if(!a||!s)return '';
       if(s.kind==='war')return N.AscensionWar.instruction(g,s,a);
       if(s.kind==='seal')return 'Hold the marked seal · '+a.progress+'/'+s.count+' · '+a.hold.toFixed(1)+'/'+s.hold.toFixed(1)+'s';
-      if(s.kind==='guard')return 'Reach the marked moving ward · Aegis (E) in final 1.2s · '+a.progress+'/'+s.count+' · pulse '+Math.max(0,this.pulseAt(a)-a.time).toFixed(1)+'s';
+      if(s.kind==='guard'){const d=this.guardState(g);return d?d.title+' · Pulse '+d.current+'/'+d.count+' · '+d.left.toFixed(1)+'s':'All pulses blocked';}
       const boss=s.kind==='echo'?N.AscensionGuardian.state(this.current(g),s,a):null;
       return (s.benchmark?'5× CRUCIBLE · '+(a.progress*boss.volleys)+'/'+t.benchmark.requiredAttacks+' attack budget · ':'')+(boss?(boss.counterReady?'EXPOSED '+boss.until.toFixed(1)+'s':boss.open?'COUNTER SPENT '+boss.until.toFixed(1)+'s':'SHIELDED · '+boss.label+' · '+boss.until.toFixed(1)+'s')+' · ':'')+N.SPECIALS[this.requiredSpell(g)].name+' · charge '+Math.ceil(s.charge*100)+'% · aim at core · '+a.progress+'/'+s.count;
     },
@@ -79,8 +88,8 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
     shield(g){
       const a=g.player.ascension.pendingTrial?.arena,s=this.stage(g),p=g.player;
       if(!a||s?.kind!=='guard'||a.progress>=s.count)return false;
-      const left=this.pulseAt(a)-a.time,ward=this.guardTarget(g);
-      if(left>0&&left<=1.2&&Math.hypot(p.x-ward.x,p.y-ward.y)<=ward.radius){a.armed=true;return true;}return false;
+      const d=this.guardState(g);
+      if(d?.window&&d.inside&&d.active){a.armed=true;g.ui.toast('AEGIS ARMED · STAY INSIDE UNTIL IMPACT');return true;}return false;
     },
     meets(g,t,c){return !!t.benchmark&&t.arena?.index===c.stages.length;},
     finish(g,outcome,reason){
@@ -121,8 +130,12 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
           if(a.hold>=s.hold){a.progress++;a.hold=0;g.ui.toast('Seal captured '+a.progress+'/'+s.count);}
         }
         if(s.kind==='guard'&&a.progress<s.count&&a.time>=this.pulseAt(a)){
-          const ward=this.guardTarget(g);if(!a.armed||p.progress.aegisTime<=0||Math.hypot(p.x-ward.x,p.y-ward.y)>ward.radius)return this.finish(g,'failed','Aegis pulse was not blocked at the marked ward.');
+          const ward=this.guardTarget(g),q=p.progress;
+          if(!a.armed)return this.finish(g,'failed','Aegis was not cast inside the ward during the final 1.2 seconds.');
+          if(q.aegisTime<=0||q.aegis<=0)return this.finish(g,'failed','Aegis expired before the pulse struck.');
+          if(Math.hypot(p.x-ward.x,p.y-ward.y)>ward.radius)return this.finish(g,'failed','You left the ward before the pulse struck.');
           a.progress++;a.armed=false;g.combat.effect('ring',ward.x,ward.y,0,0,ward.radius,'#a5e1ff',.5);
+          g.ui.toast('PULSE BLOCKED · '+a.progress+'/'+s.count+(a.progress<s.count?' · MOVE TO THE NEXT WARD':' · ALL PULSES COMPLETE'));
         }
       }
       if(!a||s?.kind!=='guard'){
@@ -141,16 +154,39 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
       if(a&&s&&a.progress>=s.count)return this.nextStage(g,t,c);
       if(!a)return this.finish(g,'failed','Trial state missing. Retry the ordeal.');
     },
+    drawGuard(g,c){
+      const d=this.guardState(g);if(!d)return;const w=d.ward,p=g.player,r=w.radius,armed=d.code==='armed',color=armed?'#a6e7be':d.canCast?'#ffd39a':'#a5e1ff',fraction=N.clamp(1-d.left/d.cycleTime,0,1),still=g.reducedMotion;
+      c.save();c.globalCompositeOperation='source-over';c.fillStyle=armed?'#83cfaa22':d.canCast?'#eab46c20':'#7bc8e91c';c.strokeStyle=color;c.lineWidth=2.5;
+      c.beginPath();c.arc(w.x,w.y,r,0,TAU);c.fill();c.stroke();
+      c.strokeStyle=color+'77';c.lineWidth=1;c.beginPath();c.arc(w.x,w.y,r+11,0,TAU);c.stroke();
+      c.lineWidth=5;c.strokeStyle=color;c.beginPath();c.arc(w.x,w.y,r+11,-Math.PI/2,-Math.PI/2+TAU*fraction);c.stroke();
+      // Inward pulse advances toward the shield at the actual impact timestamp.
+      c.strokeStyle=color+'99';c.lineWidth=2;c.beginPath();c.arc(w.x,w.y,Math.max(8,r*(1-.84*fraction)),0,TAU);c.stroke();
+      c.translate(w.x,w.y);c.strokeStyle=color;c.fillStyle='#172934';c.lineWidth=2;
+      c.beginPath();c.moveTo(0,-20);c.lineTo(17,-13);c.lineTo(14,6);c.quadraticCurveTo(9,16,0,22);c.quadraticCurveTo(-9,16,-14,6);c.lineTo(-17,-13);c.closePath();c.fill();c.stroke();
+      if(armed){c.beginPath();c.moveTo(-8,0);c.lineTo(-2,6);c.lineTo(9,-7);c.stroke();}else{c.font='bold 18px Arial';c.textAlign='center';c.fillStyle=color;c.fillText('E',0,6);}
+      if(!still){c.strokeStyle=color+'70';c.lineWidth=1;for(let i=0;i<4;i++){const a=i*TAU/4+fraction*.4;c.beginPath();c.arc(0,0,r-5,a,a+.22);c.stroke();}}
+      c.restore();
+    },
+    guardForeground(g,c){
+      const d=this.guardState(g);if(!d)return;const w=d.ward,p=g.player,color=d.code==='armed'?'#b7efcb':d.canCast?'#ffda9e':'#bce8ff';
+      c.save();c.globalCompositeOperation='source-over';c.strokeStyle=color;c.lineWidth=2;c.beginPath();c.arc(w.x,w.y,w.radius,0,TAU);c.stroke();
+      const label=(text,x,y,size)=>{c.font='bold '+size+'px Arial';c.textAlign='center';c.strokeStyle='#101923';c.lineWidth=4;c.strokeText(text,x,y);c.fillStyle=color;c.fillText(text,x,y);};
+      label('WARD '+d.current+' / '+d.count+' · '+d.left.toFixed(1)+'s',w.x,w.y-w.radius-17,14);
+      if(d.inside)label(d.title,w.x,w.y+w.radius+23,13);
+      else{const dx=w.x-p.x,dy=w.y-p.y,len=Math.hypot(dx,dy)||1,x=p.x+dx/len*42,y=p.y+dy/len*42,a=Math.atan2(dy,dx);c.save();c.translate(x,y);c.rotate(a);c.fillStyle=color;c.beginPath();c.moveTo(12,0);c.lineTo(-5,-6);c.lineTo(-2,0);c.lineTo(-5,6);c.closePath();c.fill();c.restore();label(d.code==='return'?'RETURN TO WARD':'ENTER BLUE WARD',p.x,p.y+58,13);}
+      c.restore();
+    },
     draw(g,c){
       const a=g.player.ascension.pendingTrial?.arena,s=this.stage(g),trial=this.current(g);if(!a||!s)return;
       c.save();c.lineWidth=3;c.strokeStyle='#d8bd83';c.setLineDash([9,7]);c.beginPath();c.arc(a.x,a.y,N.AscensionGuardian.arenaRadius(trial,s,a),0,TAU);c.stroke();c.setLineDash([]);
       if(s.kind==='war'){c.restore();return;}
+      if(s.kind==='guard'){this.drawGuard(g,c);c.restore();return;}
       if(s.kind==='echo'){N.AscensionGuardian.draw(g,c,trial,s,a);c.restore();return;}
-      const core=s.kind==='guard'?this.guardTarget(g):this.target(g);
-      const color=s.kind==='guard'?'#a5e1ff':s.kind==='seal'?'#e6c98a':'#d8abef';c.strokeStyle=color;c.fillStyle=color+'22';c.beginPath();c.arc(core.x,core.y,core.radius,0,TAU);c.fill();c.stroke();
-      if(s.kind==='guard'){const left=this.pulseAt(a)-a.time;c.strokeStyle=left<=1.2?'#ffcc91':'#a5e1ff';c.lineWidth=5;c.beginPath();c.arc(core.x,core.y,core.radius+12,-Math.PI/2,-Math.PI/2+TAU*Math.max(0,Math.min(1,1-left/10)));c.stroke();}
-      else {c.beginPath();c.moveTo(core.x,core.y-20);c.lineTo(core.x+16,core.y);c.lineTo(core.x,core.y+20);c.lineTo(core.x-16,core.y);c.closePath();c.stroke();if(s.kind==='seal'){c.lineWidth=5;c.beginPath();c.arc(core.x,core.y,core.radius+8,-Math.PI/2,-Math.PI/2+TAU*Math.min(1,a.hold/s.hold));c.stroke();}}
-      c.font='bold 13px Arial';c.textAlign='center';c.fillStyle=color;c.fillText(s.kind==='seal'?'CAPTURE '+(a.progress+1)+'/'+s.count:s.kind==='guard'?'AEGIS PULSE':N.SPECIALS[this.requiredSpell(g)]?.name||'CORE',core.x,core.y-core.radius-15);
+      const core=this.target(g);
+      const color=s.kind==='seal'?'#e6c98a':'#d8abef';c.strokeStyle=color;c.fillStyle=color+'22';c.beginPath();c.arc(core.x,core.y,core.radius,0,TAU);c.fill();c.stroke();
+      {c.beginPath();c.moveTo(core.x,core.y-20);c.lineTo(core.x+16,core.y);c.lineTo(core.x,core.y+20);c.lineTo(core.x-16,core.y);c.closePath();c.stroke();if(s.kind==='seal'){c.lineWidth=5;c.beginPath();c.arc(core.x,core.y,core.radius+8,-Math.PI/2,-Math.PI/2+TAU*Math.min(1,a.hold/s.hold));c.stroke();}}
+      c.font='bold 13px Arial';c.textAlign='center';c.fillStyle=color;c.fillText(s.kind==='seal'?'CAPTURE '+(a.progress+1)+'/'+s.count:N.SPECIALS[this.requiredSpell(g)]?.name||'CORE',core.x,core.y-core.radius-15);
       c.restore();
     }
   };

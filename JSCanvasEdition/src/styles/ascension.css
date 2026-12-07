@@ -12,3 +12,18 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
 @media(max-height:520px){.preparation-panel{bottom:100px;left:50%;right:auto;transform:translateX(-50%);padding:10px;width:260px}.preparation-panel p{margin:6px 0}.preparation-panel h2{font-size:14px}}
 
 .ascension-detail ul:not(.ascension-requirements){text-align:left;line-height:1.6;padding-inline-start:1.5rem}.ascension-detail ul:not(.ascension-requirements) li{margin:.35rem 0}
+
+/* Aegis Resonance uses one dedicated, readable timing panel. */
+.guard-pulse-hud[hidden],#preparation-detail[hidden]{display:none}
+.guard-pulse-hud{--pulse:#a5e1ff;border:1px solid #a5e1ff40;border-radius:6px;background:#101c26;padding:12px;margin:8px 0 12px}
+.guard-pulse-hud[data-state="cast"]{--pulse:#ffda9e;border-color:#ffda9e}
+.guard-pulse-hud[data-state="armed"]{--pulse:#b7efcb;border-color:#b7efcb70}
+.guard-pulse-hud[data-state="return"]{--pulse:#ffc19b}
+.guard-pulse-top{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--pulse)}
+.guard-pulse-top strong{font-size:12px;line-height:1.3}.guard-pulse-top b{font:700 24px Arial,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+.guard-pulse-meter{position:relative;height:10px;background:#293544;border-radius:3px;overflow:hidden;margin:10px 0}
+.guard-pulse-meter i{position:absolute;inset:0 auto 0 0;background:var(--pulse);width:0}
+.guard-pulse-meter span{position:absolute;right:0;top:0;bottom:0;background:#ffd39a38;border-left:2px solid #ffd39a}
+.guard-pulse-hud p{font-size:12px;margin:8px 0;line-height:1.5;color:#d3dce4}.guard-pulse-hud small{font-size:11px;color:var(--pulse)}
+.preparation-panel[data-guard]:not([data-guard=""]) .preparation-actions{display:none}
+@media(max-width:700px){.guard-pulse-hud{padding:8px}.guard-pulse-top b{font-size:19px}.guard-pulse-top strong{font-size:11px}}
