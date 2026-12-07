@@ -93,7 +93,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       if(kind==='wispContact'&&active.filter(e=>e.kind===kind).length>=8)return;
       let e=this.effects.acquire();
       if(!e&&kind!=='wispContact'){
-        const score=k=>k==='lunarFocusImpact'?4:k==='wispWard'||k==='wispPulse'?3:k==='wispStrike'||k==='cinder'?2:k==='wispContact'?1:0;
+        const score=k=>k==='lunarFocusImpact'?4:k==='wispWard'||k==='wispPulse'?3:k==='wispStrike'||k==='cinder'||k==='trialFocusBolt'?2:k==='wispContact'?1:0;
         const wanted=score(kind);let index=-1,priority=Infinity,life=Infinity;
         for(let i=0;i<active.length;i++){const p=score(active[i].kind);if(p<wanted&&(p<priority||p===priority&&active[i].life<life)){index=i;priority=p;life=active[i].life;}}
         if(index>=0){this.effects.release(index);e=this.effects.acquire();}
@@ -160,8 +160,8 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       return g.state==='playing'&&p.weapons.orbit>0&&p.progress.silenceTime<=0&&(!N.WaveCycle.preparing(g)||N.AscensionWar.active(g));
     }
     trialFocusVolley(target,charge){
-      const p=this.game.player,count=Math.min(8,1+p.weapons.orbit),color=p.evolved('orbit')?'#f1b075':'#d4bfff';
-      for(let i=0;i<count;i++){const o=N.Orbitals.wispOrigin(p,i,count);this.lunarEffect('trialFocusBolt',o.x,o.y,target.x,target.y,8,color,.28+i*.018);}
+      const p=this.game.player,wisps=Math.min(32,1+p.weapons.orbit),count=Math.min(8,wisps),color=p.evolved('orbit')?'#f1b075':'#d4bfff';
+      for(let i=0;i<count;i++){const o=N.Orbitals.wispOrigin(p,Math.floor(i*wisps/count),wisps);this.lunarEffect('trialFocusBolt',o.x,o.y,target.x,target.y,8,color,.28+i*.018);}
       this.lunarEffect('lunarFocusImpact',target.x,target.y,0,0,Math.min(65,target.radius+20),color,.5);
     }
     launchFocus(target,charge){

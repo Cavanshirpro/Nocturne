@@ -45,7 +45,7 @@ function lunarFocus(c,g){
  c.strokeStyle='#f3eeff';c.lineWidth=3;c.beginPath();c.arc(0,0,r+12,-Math.PI/2,-Math.PI/2+TAU*t);c.stroke();
  c.textAlign='center';c.font='bold 11px Arial';c.fillStyle=color;c.strokeStyle='#11131c';c.lineWidth=4;
  const trial=e.trialCore,required=trial?N.AscensionTrials.requiredSpell(g):null,ready=trial&&e.counterReady&&required==='lunarFocus'&&t+1e-9>=N.AscensionTrials.stage(g).charge;
- const label=trial?(ready?'Lunar Focus · RELEASE':!e.counterReady?'Lunar Focus · WAIT FOR EXPOSED':'Lunar Focus · '+Math.floor(t*100)+'%'):t>=1?'FULL LOCK · RELEASE':'LUNAR LOCK · '+Math.floor(t*100)+'%';
+ const label=trial?(ready?'Lunar Focus · RELEASE':!e.counterReady?'Lunar Focus · WAIT FOR EXPOSED':required!=='lunarFocus'?'REQUIRED: '+N.SPECIALS[required].name:'Lunar Focus · '+Math.floor(t*100)+'%'):t>=1?'FULL LOCK · RELEASE':'LUNAR LOCK · '+Math.floor(t*100)+'%';
  c.strokeText(label,0,-r-19);c.fillText(label,0,-r-19);
  c.translate(0,r+24);c.fillStyle='#191822';c.fillRect(-45,-3,90,5);c.fillStyle=color;c.fillRect(-45,-3,90*t,5);c.restore();
 }

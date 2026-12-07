@@ -108,3 +108,10 @@ test('guardian guide uses exact Grimoire spell names and reports selection, char
  assert.ok(g.abilities.begin());g.abilities.update(1.2);assert.equal(A.echoGuide(g).action,'RELEASE NOW');
  a.counterCycle=0;assert.equal(A.echoGuide(g).action,'COUNTER SPENT · WAIT');
 });
+
+test('Lunar Focus cannot counter a shielded Guardian or a distant core and does not affect ordinary damage pools',()=>{
+ const f=encounter(),{g,p,A,s,a}=f;a.progress=s.spells.indexOf('lunarFocus');const core=A.target(g);
+ p.x=core.x-100;p.y=core.y;g.input.aim={active:true,x:(core.x-g.camera.x)*g.zoom+g.width/2,y:(core.y-g.camera.y)*g.zoom+g.height/2};
+ const before=a.progress;assert.ok(g.abilities.select('lunarFocus'));assert.ok(g.abilities.begin());g.abilities.update(1.2);assert.ok(g.abilities.release());assert.equal(a.progress,before);assert.equal(g.combat.focusShots.active.length,0);
+ p.x=core.x+1000;p.progress.specialRemaining=0;assert.ok(g.abilities.begin());assert.equal(g.abilities.focusTarget,null);assert.equal(g.abilities.release(),false);assert.equal(a.progress,before);
+});
