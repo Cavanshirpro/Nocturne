@@ -160,7 +160,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       // Only an otherwise damaging projectile is intercepted. Trials, hazards,
       // melee, invulnerability and Aegis retain their original rules.
       if(!this.canUseWisps()||p.ascension.pendingTrial||p.invulnerable>0||this.spellTimers.wispWard>0)return false;
-      if(p.progress.ward>0)return false;
+      if(b.damage<=0||p.progress.aegisTime>0&&p.progress.aegis>0)return false;
       const x=p.x,y=p.y-12,dx=b.x-ox,dy=b.y-oy,len=dx*dx+dy*dy;
       const t=len?N.clamp(((x-ox)*dx+(y-oy)*dy)/len,0,1):0;
       this.spellTimers.wispWard=N.wispWardInterval(p.weapons.orbit);
@@ -256,8 +256,10 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       }
       if(p.weapons.orbit>0){
         this.spellTimers.wispWard=Math.max(0,this.spellTimers.wispWard-dt);
-        this.spellTimers.wispStrike=Math.max(0,this.spellTimers.wispStrike-dt);
-        if(this.spellTimers.wispStrike<=0&&this.wispStrike())this.spellTimers.wispStrike=N.wispInterval(p);
+        if(!sealed){
+          this.spellTimers.wispStrike=Math.max(0,this.spellTimers.wispStrike-dt);
+          if(this.spellTimers.wispStrike<=0&&this.wispStrike())this.spellTimers.wispStrike=N.wispInterval(p);
+        }
       }
       if(p.evolved('orbit')&&(!N.WaveCycle.preparing(this.game)||N.AscensionWar.active(this.game))){
         this.spellTimers.halo-=dt;
@@ -340,7 +342,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     draw(c){
       const p=this.game.player;c.save();c.globalCompositeOperation='lighter';
       if(p.weapons.orbit){
-        const count=Math.min(32,1+p.weapons.orbit),radius=N.wispRadius(p.weapons.orbit);c.strokeStyle=this.spellTimers.wispWard<=0&&this.canUseWisps()&&!p.ascension.pendingTrial?'#c9b8f555':'#bcb1d022';c.lineWidth=1;c.beginPath();c.ellipse(p.x,p.y-12,radius,radius*.78,0,0,Math.PI*2);c.stroke();
+        const count=Math.min(32,1+p.weapons.orbit),radius=N.wispRadius(p.weapons.orbit);c.strokeStyle=this.spellTimers.wispWard<=0&&this.canUseWisps()&&!p.ascension.pendingTrial&&!(p.progress.aegisTime>0&&p.progress.aegis>0)?'#c9b8f555':'#bcb1d022';c.lineWidth=1;c.beginPath();c.ellipse(p.x,p.y-12,radius,radius*.78,0,0,Math.PI*2);c.stroke();
         for(let i=0;i<count;i++){
           const {x,y}=N.Orbitals.wispOrigin(p,i,count,this.wispPoint);
           N.Orbitals.wisp(c,p,x,y);

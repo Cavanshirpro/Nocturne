@@ -18,7 +18,7 @@ This edition remains Canvas 2D with baked directional sprites. Distinct satellit
 | Burst / Glacial Seed | Spread / ice emitter | Actual volley origin |
 | Chain Lightning / Lance | Electrical / blade emitter | Chain starts or beam starts at the satellite |
 | Meteor / Thorn / Rift / Nova | Elemental emitter | Visible delivery to the existing target/field centre |
-| Moon Wisps | Contact-damage orbital drones | Existing real wisp positions and hit cooldowns; no duplicate cosmetic emitter |
+| Moon Wisps | Lunar strike and defensive orbital drones | Contact, ranged lashes and projectile interception use functional origins; no duplicate emitter |
 | Cultist / Wraith | Shared hostile emitter | Actual hostile projectile origin |
 | Guardian salvo / soulring / lances | Matching boss modules | Actual shot or beam origin |
 | Twin Gates | Shared boss module plus remote portals | Projectiles retain the remotely warned portal positions |
@@ -56,3 +56,13 @@ Walk/dash frame blending is limited to the final 30% of a frame interval so the 
 `node tests/run.mjs` runs deterministic game/integration checks. `python -m unittest discover -s tests -p test_assets.py` validates real atlas pixels and deterministic generation. `browser-tests.html` runs actual DOM/Canvas/audio checks when served locally.
 
 `python tools/generate_assets.py` requires Pillow. The optional `node tools/render_visuals.cjs` and `node tools/render_orbitals.cjs` require @napi-rs/canvas and Pillow. Generated assets and previews are already included for play.
+
+## Moon Wisps — combat expansion
+
+- Rank I: contact hits slow, medium-range lunar lashes target enemies independently of contact, and a ward intercepts one incoming hostile projectile every five seconds. No relic is required.
+- Ranks increase damage, target coverage (up to six distinct foes), reach (up to 420 units), and recovery speed. The orbit radius caps at 150 units so high ranks stay useful at close range. Lashes share one damage budget across the chosen targets.
+- The ward cannot replace Aegis, block melee or hazards, or intercept during ascension trials. Silence prevents lunar attacks and interceptions. The orbit outline brightens when the ward is available.
+- Cinder Halo keeps its independent ember lashes and burning effects; the base lunar kit remains available after evolution.
+- The existing spell timer snapshot stores both new clocks; older saves receive defaults. Graphics quality and effect-pool saturation do not alter damage or protection.
+
+Run `node tests/run.mjs` for the Moon Wisps and Cinder Halo regressions.

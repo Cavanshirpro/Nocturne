@@ -23,9 +23,8 @@ test('rank improves coverage, while single-target and distributed damage share a
   const b=setup(8),targets=[210,220,230,240].map(x=>foe(b.N,b.g,x));
   b.g.combat.wispStrike();assert.ok(targets.every(e=>e.hp<e.maxHp));
   assert.ok(Math.abs(one.maxHp-one.hp-targets.reduce((sum,e)=>sum+e.maxHp-e.hp,0))<1e-8);
-  assert.ok(NumericFinite(b.g.stats.weapons.orbit));
+  assert.ok(Number.isFinite(b.g.stats.weapons.orbit)&&b.g.stats.weapons.orbit>0);
 });
-function NumericFinite(x){return Number.isFinite(x)&&x>0;}
 test('silence, pause, preparation and delayed spawns cannot trigger lunar strikes',()=>{
   const {N,g}=setup(),e=foe(N,g,220);e.spawnDelay=1;assert.equal(g.combat.wispStrike(),false);
   e.spawnDelay=0;g.player.progress.silenceTime=1;assert.equal(g.combat.wispStrike(),false);
@@ -38,8 +37,8 @@ test('the ward consumes one projectile only, cannot replace Aegis and recovers o
   assert.ok(g.combat.wispWard(b,p.x-50,p.y-12));assert.ok(g.combat.spellTimers.wispWard>0);
   assert.equal(g.combat.wispWard(b,p.x-50,p.y-12),false);
   g.combat.spellTimers.wispWard=0;p.invulnerable=1;assert.equal(g.combat.wispWard(b,p.x-50,p.y-12),false);
-  p.invulnerable=0;p.progress.ward=1;assert.equal(g.combat.wispWard(b,p.x-50,p.y-12),false);
-  p.progress.ward=0;assert.ok(g.combat.wispWard(b,p.x-50,p.y-12));
+  p.invulnerable=0;p.progress.aegisTime=1;p.progress.aegis=1;assert.equal(g.combat.wispWard(b,p.x-50,p.y-12),false);
+  p.progress.aegis=0;assert.ok(g.combat.wispWard(b,p.x-50,p.y-12));
 });
 test('lunar clocks survive reload and are optional for legacy saves',()=>{
   const {N,g,create}=setup();g.combat.spellTimers.wispStrike=.31;g.combat.spellTimers.wispWard=3;
@@ -57,4 +56,18 @@ test('extreme ranks retain nearby orbits and bounded effects across graphics set
     assert.ok(N.wispRadius(1000)<=150);assert.ok(N.wispRange(1000)<=420);
     assert.ok(g.combat.effects.active.filter(e=>e.kind==='wispStrike').length<=6);g.draw();
   }
+});
+
+test('hostile collision consumes the ward before damage and later projectiles still hurt',()=>{
+  const {g}=setup(),p=g.player,hp=p.hp;
+  g.combat.enemyShot(p.x-40,p.y-12,p.x,p.y-12,400,10);
+  g.combat.update(.1);assert.equal(p.hp,hp);assert.equal(g.combat.hostile.active.length,0);
+  assert.ok(g.combat.spellTimers.wispWard>0);
+  g.combat.enemyShot(p.x-40,p.y-12,p.x,p.y-12,400,10);
+  g.combat.update(.1);assert.ok(p.hp<hp);
+});
+test('silence freezes the base strike clock rather than queuing an extra attack',()=>{
+  const {N,g}=setup(),e=foe(N,g,220);g.player.progress.silenceTime=1;
+  g.combat.update(10);assert.equal(e.hp,e.maxHp);assert.equal(g.combat.spellTimers.wispStrike,.65);
+  g.player.progress.silenceTime=0;g.combat.update(.1);assert.equal(e.hp,e.maxHp);
 });
