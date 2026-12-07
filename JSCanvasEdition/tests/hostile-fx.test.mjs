@@ -1,0 +1,31 @@
+/*
+SPDX-License-Identifier: AGPL-3.0-or-later
+Copyright (C) 2026 Javanshir Gurbanzade
+This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
+*/
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHarness} from './helpers.mjs';
+test('hostile projectile identities survive save and restore and old saves default safely',()=>{
+ const {N,create}=createHarness(),g=create();g.reset();
+ const e=new N.Enemy(g,'cultist',100,0,++g.nextId);g.enemies=[e];
+ for(const kind of ['hostile','salvo','soulring','crossfire'])g.combat.enemyShot(100,0,0,0,200,10,e,kind,true);
+ assert.deepEqual(Array.from(g.combat.hostile.active,b=>b.vfx),['cultist','salvo','soulring','crossfire']);
+ const w=N.captureWorld(g);assert.ok(N.validWorld(w));g.combat.clear();N.restoreWorld(g,w);
+ assert.equal(g.combat.hostile.active[0].vfx,'cultist');
+ delete w.hostile[0].vfx;assert.ok(N.validWorld(w));g.combat.clear();N.restoreWorld(g,w);assert.equal(g.combat.hostile.active[0].vfx,'hostile');
+ w.hostile[0].vfx='invalid';assert.equal(N.validWorld(w),false);
+});
+test('every hostile projectile remains visible and drawing is pure at maximum density',()=>{
+ const {N,create}=createHarness(),g=create();g.reset();g.visible=()=>true;
+ for(let i=0;i<180;i++)g.combat.enemyShot(i,0,i+100,0,180,10);
+ const before=JSON.stringify(N.captureWorld(g));let outlines=0,depth=0;
+ const c=new Proxy({save(){depth++},restore(){depth--},arc(...a){assert.ok(a.every(Number.isFinite));outlines++;}},{get:(o,k)=>k in o?o[k]:()=>{},set:(o,k,v)=>(o[k]=v,true)});
+ for(const quality of ['low','high'])for(const reducedMotion of [true,false]){g.quality=quality;g.reducedMotion=reducedMotion;outlines=0;N.HostileFX.projectiles(c,g,g.combat.hostile.active);assert.ok(outlines>=180);assert.equal(depth,0);}
+ assert.equal(JSON.stringify(N.captureWorld(g)),before);
+});
+test('hostile cosmetic pool is independent, bounded and cleared on retry',()=>{
+ const {create}=createHarness(),g=create();g.reset();for(let i=0;i<80;i++)g.combat.effect('ring',0,0,0,0,10,'#ffffff',1);
+ for(let i=0;i<100;i++)g.combat.enemyEffect('shotImpact',0,0,18,.3);
+ assert.equal(g.combat.hostileFX.active.length,64);assert.equal(g.combat.effects.active.length,80);g.combat.clear();assert.equal(g.combat.hostileFX.active.length,0);
+});

@@ -26,13 +26,13 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     constructor(game){
       this.game=game;this.cooldown=0;this.candidates=[];this.areaCandidates=[];this.haloTargets=[];this.wispPoint={x:0,y:0};
       this.projectiles=new Pool(()=>new Projectile(),240);this.particles=new Pool(()=>({}),650);this.numbers=new Pool(()=>({}),55);
-      this.hostile=new Pool(()=>({}),180);this.hazards=new Pool(()=>({}),24);this.effects=new Pool(()=>({}),80);
+      this.hostile=new Pool(()=>({}),180);this.hazards=new Pool(()=>({}),24);this.effects=new Pool(()=>({}),80);this.hostileFX=new Pool(()=>({}),64);
       this.focusShots=new Pool(()=>({}),32);this.remnants=new Pool(()=>({}),96);this.areas=new Pool(()=>({}),Infinity);
       this.spellTimers={lightning:.5,nova:1,meteor:1.2,lance:.8,thorn:1.5,rift:2,rapid:.15,cannon:1.3,burst:.9,glacier:1.1,halo:.4,wispStrike:.65,wispWard:0,solarCharge:0};this.wispHits=new Map();this.mapClock=0;this.rapidSerial=0;
       this.audioEngine=new N.AudioEngine(game);this.soundEnabled=false;
     }
     clear(){
-      for(const pool of [this.projectiles,this.particles,this.numbers,this.hostile,this.hazards,this.effects,this.remnants,this.areas,this.focusShots])pool.clear();
+      for(const pool of [this.projectiles,this.particles,this.numbers,this.hostile,this.hazards,this.effects,this.hostileFX,this.remnants,this.areas,this.focusShots])pool.clear();
       this.wispHits.clear();Object.assign(this.spellTimers,{lightning:.5,nova:1,meteor:1.2,lance:.8,thorn:1.5,rift:2,rapid:.15,cannon:1.3,burst:.9,glacier:1.1,halo:.4,wispStrike:.65,wispWard:0,solarCharge:0});this.haloTargets.length=0;this.mapClock=0;this.rapidSerial=0;
     }
     get audio(){return this.audioEngine.context;}
@@ -328,10 +328,14 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         if(expires){if(final)this.effect('solarShock',a.x,a.y,0,0,a.radius,'#b9a4ec',.35);this.areas.release(i);}
       }
     }
+    enemyEffect(kind,x,y,radius,duration,options={}){
+      const pool=this.hostileFX;let e=pool.acquire();if(!e&&kind!=='shotImpact'){const i=pool.active.findIndex(f=>f.kind==='shotImpact');if(i>=0){pool.release(i);e=pool.acquire();}}
+      if(e)Object.assign(e,{kind,x,y,radius,life:duration,total:duration,style:'hostile',angle:0,sweep:0,x2:undefined,y2:undefined,inner:0,gap:0,...options});return e;
+    }
     enemyShot(x,y,tx,ty,speed,damage,owner=null,module='hostile',remote=false){
       const b=this.hostile.acquire();if(!b)return false;
       if(owner){const o=N.Orbitals.emit(owner,module);if(!remote){x=o.x;y=o.y;}}
-      const d=Math.hypot(tx-x,ty-y)||1;Object.assign(b,{x,y,vx:(tx-x)/d*speed,vy:(ty-y)/d*speed,damage,life:7,radius:6});return true;
+      const d=Math.hypot(tx-x,ty-y)||1;Object.assign(b,{x,y,vx:(tx-x)/d*speed,vy:(ty-y)/d*speed,damage,life:7,radius:6,vfx:N.HostileFX.projectileStyle(owner,module)});return true;
     }
     hazard(x,y,radius,delay,damage,duration,options={}){
       const h=this.hazards.acquire();if(!h)return false;
@@ -425,7 +429,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       }
       for(let i=this.hostile.active.length-1;i>=0;i--){
         const b=this.hostile.active[i],ox=b.x,oy=b.y;b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;
-        if(N.segmentDistance2(ox,oy,b.x,b.y,p.x,p.y-12)<(p.radius+b.radius)**2){if(suppressAuto||!this.wispWard(b,ox,oy)){p.hurt(b.damage);this.burst(b.x,b.y,4,'#d7a48f');}this.hostile.release(i);}
+        if(N.segmentDistance2(ox,oy,b.x,b.y,p.x,p.y-12)<(p.radius+b.radius)**2){if(suppressAuto||!this.wispWard(b,ox,oy)){p.hurt(b.damage);this.enemyEffect('shotImpact',p.x,p.y-12,18,.26,{style:b.vfx,angle:Math.atan2(b.vy,b.vx)});}this.hostile.release(i);}
         else if(b.life<=0)this.hostile.release(i);
         if(this.game.state!=='playing')return;
       }
@@ -443,6 +447,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       }
       for(let i=this.numbers.active.length-1;i>=0;i--){const n=this.numbers.active[i];n.life-=dt;n.y-=dt*27;if(n.life<=0)this.numbers.release(i);}
       for(let i=this.effects.active.length-1;i>=0;i--){const e=this.effects.active[i];e.life-=dt;if(e.life<=0)this.effects.release(i);}
+      for(let i=this.hostileFX.active.length-1;i>=0;i--){const e=this.hostileFX.active[i];e.life-=dt;if(e.life<=0)this.hostileFX.release(i);}
       for(let i=this.remnants.active.length-1;i>=0;i--){const r=this.remnants.active[i];r.life-=dt;r.x+=r.vx*dt;r.y+=r.vy*dt;if(r.life<=0)this.remnants.release(i);}
     }
     drawGround(c){
@@ -487,10 +492,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         c.globalAlpha=.85;N.Appearance.projectile(c,b,this.game);
       }
       c.restore();c.globalAlpha=1;
-      for(const b of this.hostile.active){
-        if(!this.game.visible(b.x,b.y,30))continue;
-        N.Appearance.projectile(c,b,this.game,true);
-      }
+      N.HostileFX.projectiles(c,this.game,this.hostile.active);
       N.Fields.meteorForeground(this.game,c);
       for(const e of this.effects.active){
         c.globalAlpha=e.life/e.total;c.strokeStyle=e.color;c.lineWidth=2;
@@ -524,6 +526,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
           c.restore();
         }
       }
+      for(const e of this.hostileFX.active)N.HostileFX.effect(c,e,this.game);
       for(const part of this.particles.active){
         const t=Math.max(0,part.life/part.total);c.globalAlpha=t;c.fillStyle=part.color;
         if(part.style==='frost'){
