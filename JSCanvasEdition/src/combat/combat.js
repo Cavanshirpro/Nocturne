@@ -28,12 +28,12 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       this.projectiles=new Pool(()=>new Projectile(),240);this.particles=new Pool(()=>({}),650);this.numbers=new Pool(()=>({}),55);
       this.hostile=new Pool(()=>({}),180);this.hazards=new Pool(()=>({}),24);this.effects=new Pool(()=>({}),80);
       this.remnants=new Pool(()=>({}),96);this.areas=new Pool(()=>({}),Infinity);
-      this.spellTimers={lightning:.5,nova:1,meteor:1.2,lance:.8,thorn:1.5,rift:2,rapid:.15,cannon:1.3,burst:.9,glacier:1.1,halo:.4,wispStrike:.65,wispWard:0};this.wispHits=new Map();this.mapClock=0;this.rapidSerial=0;
+      this.spellTimers={lightning:.5,nova:1,meteor:1.2,lance:.8,thorn:1.5,rift:2,rapid:.15,cannon:1.3,burst:.9,glacier:1.1,halo:.4,wispStrike:.65,wispWard:0,solarCharge:0};this.wispHits=new Map();this.mapClock=0;this.rapidSerial=0;
       this.audioEngine=new N.AudioEngine(game);this.soundEnabled=false;
     }
     clear(){
       for(const pool of [this.projectiles,this.particles,this.numbers,this.hostile,this.hazards,this.effects,this.remnants,this.areas])pool.clear();
-      this.wispHits.clear();Object.assign(this.spellTimers,{lightning:.5,nova:1,meteor:1.2,lance:.8,thorn:1.5,rift:2,rapid:.15,cannon:1.3,burst:.9,glacier:1.1,halo:.4,wispStrike:.65,wispWard:0});this.haloTargets.length=0;this.mapClock=0;this.rapidSerial=0;
+      this.wispHits.clear();Object.assign(this.spellTimers,{lightning:.5,nova:1,meteor:1.2,lance:.8,thorn:1.5,rift:2,rapid:.15,cannon:1.3,burst:.9,glacier:1.1,halo:.4,wispStrike:.65,wispWard:0,solarCharge:0});this.haloTargets.length=0;this.mapClock=0;this.rapidSerial=0;
     }
     get audio(){return this.audioEngine.context;}
     get soundEnabled(){return this.audioEngine.enabled;}
@@ -45,6 +45,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       for(const e of this.game.enemies){if(!e.alive||e.spawnDelay>0||exclude?.has(e.id))continue;const d=N.dist2(origin,e);if(d<best){best=d;nearest=e;}}
       return nearest;
     }
+    priorityTarget(origin,range,exclude,score){let best=null,value=Infinity;for(const e of this.game.enemies){if(!e.alive||e.spawnDelay>0||exclude?.has(e.id))continue;const distance=N.dist2(origin,e);if(distance>=range*range)continue;const n=distance/Math.max(1,score(e));if(n<value||n===value&&e.id<best.id){best=e;value=n;}}return best;}
     emit(id,target=null){const p=this.game.player,o=N.Orbitals.emit(p,id);if(target&&['meteor','thorn','rift','nova'].includes(id))this.effect('delivery',o.x,o.y,target.x,target.y,0,N.WEAPONS[id].color,id==='meteor'?.6:.22);return o;}
     fire(target,volleys=1){
       const p=this.game.player,origin=this.emit('bolt'),ox=origin.x,oy=origin.y,angle=Math.atan2(target.y-12-oy,target.x-ox),logical=p.projectileCount;
@@ -126,17 +127,17 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         seen.add(current.id);this.effect('lightning',from.x,from.y,current.x,current.y-14,0,'#c4edf5',.23);
         this.spellHit(current,weight*(.65+.15*rank)*Math.max(.5,.88**i),'lightning');
         if(evolved&&current.alive)current.frozen=Math.max(current.frozen,current.boss?.04:.2);
-        from=current;current=this.nearest(current,(evolved?210:170)+10*(rank-1),seen);
+        from=current;const range=(evolved?210:170)+10*(rank-1);current=rank>=4?this.priorityTarget(current,range,seen,e=>1+.3*(e.conductiveStacks||0)+(e.crystal>0?.6:0)):this.nearest(current,range,seen);
       }
       if(seen.size){this.sound('lightning');}
     }
     nova(weight=1){
       const p=this.game.player,rank=p.weapons.nova,radius=100+17*rank;
-      this.effect('ring',p.x,p.y-6,0,0,radius,'#b6d6ef',.55);
+      this.effect('frostNova',p.x,p.y,0,0,radius,'#b6d6ef',.55);
       this.sound('nova');this.emit('nova',{x:p.x,y:p.y-6});this.burst(p.x,p.y-6,12,'#bfdceb','frost');
       this.game.hash.query(p.x-radius-45,p.y-radius-45,p.x+radius+45,p.y+radius+45,this.areaCandidates);
       for(const e of this.areaCandidates)if(e.alive&&e.spawnDelay<=0&&N.dist2(p,e)<(radius+e.radius)**2){
-        this.spellHit(e,weight*(.7+.2*rank),'nova');e.slow=1.35;if(p.evolved('nova'))e.frozen=e.boss?.1:.5;
+        this.spellHit(e,weight*(.7+.2*rank),'nova');e.slow=Math.max(e.slow,1.35);if(p.evolved('nova'))e.frozen=Math.max(e.frozen,e.boss?.1:.5);if(e.alive&&rank>=3&&!e.boss){const dx=e.x-p.x,dy=e.y-p.y,d=Math.hypot(dx,dy)||1;e.knockX+=dx/d*Math.min(50,12+rank*2);e.knockY+=dy/d*Math.min(50,12+rank*2);}
       }
     }
     updateWisps(){
@@ -219,7 +220,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     }
     addArea(kind,x,y,radius,delay,duration,damage,rank=1,evolved=false,weight=1){
       const area=this.areas.acquire();
-      Object.assign(area,{kind,x,y,radius,delay,duration,damage,rank,evolved,weight,age:0,tick:0,pulses:0});return area;
+      Object.assign(area,{kind,x,y,radius,delay,duration,damage,rank,evolved,weight,age:0,tick:0,pulses:0,solarCharged:false});return area;
     }
     persistentField(kind,x,y,radius,duration,damage,rank,weight){
       const list=this.areas.active.filter(a=>a.kind===kind&&a.age<a.delay+a.duration);
@@ -234,9 +235,10 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       for(const e of candidates){e.hit(a.damage*a.weight*.22,false,0,0,'meteor',true);if(e.alive)N.applyBurn(e,1.5,p.damage*.08*a.weight,'meteor');if(this.effects.active.filter(f=>f.kind==='meteorFragment').length<8)this.effect('meteorFragment',a.x,a.y-12,e.x,e.y-12,0,'#e6a477',.3);}
     }
     meteor(weight=1){const p=this.game.player,target=this.nearest(p,370+12*(p.weapons.meteor-1));if(!target)return;
-      this.addArea('meteor',target.x,target.y,65+7*p.weapons.meteor,.65,.3,p.damage*(1.25+.22*p.weapons.meteor),p.weapons.meteor,p.evolved('meteor'),weight);this.emit('meteor');}
+      const evolved=p.evolved('meteor'),charged=evolved&&this.spellTimers.solarCharge>=3;if(charged)this.spellTimers.solarCharge=0;
+      const a=this.addArea('meteor',target.x,target.y,(65+7*p.weapons.meteor)*(charged?1.15:1),.65,.3,p.damage*(1.25+.22*p.weapons.meteor),p.weapons.meteor,evolved,weight*(charged?1.35:1));a.solarCharged=charged;this.emit('meteor');}
     lance(weight=1){
-      const p=this.game.player,target=this.nearest(p,400+14*(p.weapons.lance-1));if(!target)return;
+      const p=this.game.player,rangeTarget=400+14*(p.weapons.lance-1),target=p.weapons.lance>=4?this.priorityTarget(p,rangeTarget,null,e=>e.boss?2:e.elite?1.5:1):this.nearest(p,rangeTarget);if(!target)return;
       const angle=Math.atan2(target.y-p.y,target.x-p.x),range=410+14*(p.weapons.lance-1),x=p.x+Math.cos(angle)*range,y=p.y+Math.sin(angle)*range,width=9+p.weapons.lance*2;
       const origin=this.emit('lance');this.effect('lance',origin.x,origin.y,x,y-16,width,'#e4c4fc',.24);this.sound('lance');
       const enemies=this.game.enemies.filter(e=>e.alive&&e.spawnDelay<=0&&N.segmentDistance2(origin.x,origin.y,x,y-16,e.x,e.y-12)<(e.radius+width)**2).sort((a,b)=>N.dist2(p,a)-N.dist2(p,b));
@@ -249,17 +251,17 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       const p=this.game.player,limit=a.evolved?2:1;
       // Absolute impact times prevent a coarse update or resumed checkpoint from dropping the second pulse.
       while(a.pulses<limit&&a.age+1e-9>=a.delay+a.pulses*.14){
-        const second=a.pulses===1;
+        const second=a.pulses===1;let landed=false;
         this.game.hash.query(a.x-a.radius-70,a.y-a.radius-70,a.x+a.radius+70,a.y+a.radius+70,this.areaCandidates);
         for(const e of this.areaCandidates){
           if(!e.alive||e.spawnDelay>0||N.dist2(e,a)>(a.radius+e.radius)**2)continue;
-          const roll=N.critRoll(p);e.hit(a.damage*a.weight*roll.multiplier,roll.crit,0,0,'meteor');
+          const roll=N.critRoll(p);e.hit(a.damage*a.weight*roll.multiplier,roll.crit,0,0,'meteor');landed=true;
           if(e.alive){if(p.weapons.meteor)e.cinderFracture=N.CINDER_FRACTURE.duration;if(a.evolved)N.applyBurn(e,3,p.damage*.15*a.weight,'meteor');}
         }
-        if(!second&&p.weapons.meteor)this.meteorFragments(a);
+        if(!second&&p.weapons.meteor){this.meteorFragments(a);if(landed&&a.evolved&&(a.rank>=8||p.progress.mastery.meteor>=4)&&!p.ascension.pendingTrial)this.spellTimers.solarCharge=Math.min(3,this.spellTimers.solarCharge+1);}
         a.pulses++;this.sound('meteor',a.x);
         this.burst(a.x,a.y-6,second?8:18,second?'#f4dfaa':'#f1b283');
-        this.effect(second?'solarShock':'meteorImpact',a.x,a.y,0,0,a.radius,second?'#f4dfaa':'#efbd8e',second?.3:.32);
+        this.effect(second?'solarShock':'meteorImpact',a.x,a.y,0,0,a.radius,second||a.solarCharged?'#f4dfaa':'#efbd8e',second?.3:.32);
       }
     }
     updateAreas(dt){
@@ -301,7 +303,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     }
     hazard(x,y,radius,delay,damage,duration,options={}){
       const h=this.hazards.acquire();if(!h)return false;
-      Object.assign(h,{x,y,radius,delay,damage,duration,age:0,kind:'circle',inner:0,angle:0,gap:0,silence:0},options);return true;
+      Object.assign(h,{x,y,radius,delay,damage,duration,age:0,kind:'circle',inner:0,angle:0,gap:0,silence:0,meteor:false},options);return true;
     }
     burst(x,y,count,color,style='circle'){
       if(this.game.reducedMotion||this.game.quality==='low')count=Math.ceil(count*.4);

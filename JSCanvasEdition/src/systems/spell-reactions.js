@@ -4,9 +4,9 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
   'use strict';const N=window.Nocturne;
   // All state is target-local and serializable. Secondary damage never invokes
   // the hit hook; no RNG, recursive chains, or dependence on graphics quality.
-  const limits=Object.freeze({arcaneStacks:3,arcaneTime:4,conductiveStacks:3,conductiveTime:3,lunarStacks:3,lunarTime:5,
+  const limits=Object.freeze({arcaneStacks:3,arcaneTime:4,conductiveStacks:3,conductiveTime:3,lunarStacks:3,lunarTime:5,iceStacks:3,iceTime:4,
     soulScar:3,armorFracture:3,brittle:3,rooted:1,riftMark:1,crystal:3,reactionGate:.65,markGate:.12,craterGate:.6,latticeGate:.6,briarGate:.65});
-  const stacks=['arcaneStacks','conductiveStacks','lunarStacks'];
+  const stacks=['arcaneStacks','conductiveStacks','lunarStacks','iceStacks'];
   const timers=Object.keys(limits).filter(k=>!stacks.includes(k));
   const resistance=e=>e.boss?.35:e.elite?.75:1;
   const owned=(p,id)=>N.SPECIALS?.[id]?p.level>=N.SPECIALS[id].unlock:(p.weapons[id]||0)>0;
@@ -51,6 +51,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
       if(e.conductiveStacks>=3&&p.evolved(id)&&proc(g,e,id,.65,'Overload','#c2f3ff',{radius:90,max:3})){consume(e,'conductiveStacks','conductiveTime');e.frozen=Math.max(e.frozen,e.boss?.04:.16);}
     }else if(id==='nova'||id==='frostfall'||id==='glacier'){
       e.brittle=3;if(id==='glacier')e.crystal=3;
+      if(id==='nova'&&stack(e,'iceStacks','iceTime')===3){e.frozen=Math.max(e.frozen,e.boss?.08:.35);consume(e,'iceStacks','iceTime');}
       if(id==='glacier'&&e.conductiveTime>0&&owned(p,'lightning')&&proc(g,e,id,.45,'Cryo-Conduction','#b8efff',{radius:80,max:2}))consume(e,'conductiveStacks','conductiveTime');
     }else if(id==='meteor'){
       if(e.riftMark>0&&owned(p,'rift')&&proc(g,e,id,.9,'Singularity Impact','#ffc69a',{radius:90,max:4}))e.riftMark=0;
@@ -74,7 +75,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
   }
   function tick(e,dt){
     for(const k of timers)e[k]=Math.max(0,(e[k]||0)-dt);
-    for(const [count,time] of [['arcaneStacks','arcaneTime'],['conductiveStacks','conductiveTime'],['lunarStacks','lunarTime']])if(!e[time])e[count]=0;
+    for(const [count,time] of [['arcaneStacks','arcaneTime'],['conductiveStacks','conductiveTime'],['lunarStacks','lunarTime'],['iceStacks','iceTime']])if(!e[time])e[count]=0;
   }
   function valid(e){return Object.entries(limits).every(([k,v])=>e[k]===undefined||Number.isFinite(e[k])&&e[k]>=0&&e[k]<=v&&(!stacks.includes(k)||Number.isInteger(e[k])));}
   N.SpellReactions={limits,names,fields:Object.keys(limits),hit,lunar,searing,tick,valid,near,proc,init(e){for(const k of Object.keys(limits))e[k]=0;}};

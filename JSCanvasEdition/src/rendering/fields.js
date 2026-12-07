@@ -17,11 +17,12 @@ const styles=Object.freeze({
  lattice:{name:'WINTER LATTICE',team:'ALLY',effect:'FROST',color:'#9dd9ed',glyph:'feather'},
  circle:{name:'IMPACT',team:'DANGER',effect:'MOVE OUT',color:'#ef8f82',glyph:'triangle'},
  ring:{name:'SHOCK RING',team:'DANGER',effect:'USE THE GAP',color:'#f2ac80',glyph:'gap'},
+ ashMeteor:{name:'ASH METEOR',team:'DANGER',effect:'MOVE OUT',color:'#ef8f82',glyph:'triangle'},
  seal:{name:'VOID SEAL',team:'DANGER',effect:'SILENCE',color:'#e19ac8',glyph:'lock'}
 });
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function phase(a){return a.age<a.delay?'warning':a.age<a.delay+a.duration?'active':'expired';}
-function info(a,hostile=false){const type=hostile?(a.kind==='ring'?'ring':a.kind==='seal'?'seal':'circle'):a.kind;return {...(styles[type]||styles.veil),type,phase:phase(a),remaining:Math.max(0,a.delay-a.age),radius:a.radius,inner:a.inner||0};}
+function info(a,hostile=false){const type=hostile?(a.meteor?'ashMeteor':a.kind==='ring'?'ring':a.kind==='seal'?'seal':'circle'):a.kind;return {...(styles[type]||styles.veil),type,phase:phase(a),remaining:Math.max(0,a.delay-a.age),radius:a.radius,inner:a.inner||0};}
 function contains(h,p){const d=Math.hypot(p.x-h.x,p.y-h.y),a=Math.atan2(p.y-h.y,p.x-h.x),delta=Math.abs(Math.atan2(Math.sin(a-(h.angle||0)),Math.cos(a-(h.angle||0))));return d<h.radius+p.radius&&(h.kind!=='ring'||d+p.radius>h.inner&&delta>h.gap/2);}
 function stage(a){const p=phase(a);return p==='warning'&&a.delay-a.age<=Math.min(.28,a.delay*.25)?'imminent':p==='active'&&a.delay+a.duration-a.age<Math.min(.12,a.duration*.25)?'expiring':p;}
 function plan(g){
@@ -131,7 +132,7 @@ function meteorForeground(g,c){
 function foreground(g,c){
  // Redraw exact dangerous rims after projectiles/particles so urgent geometry
  // cannot be buried by allied effects. No fill is added over a safe gap.
- c.save();for(const h of g.combat.hazards.active){if(phase(h)==='expired'||!g.visible(h.x,h.y,h.radius))continue;const d=info(h,true);c.strokeStyle='#10131ccc';c.lineWidth=4.5;outline(c,h);c.stroke();c.strokeStyle=d.color;c.lineWidth=stage(h)==='imminent'?2.6:1.4;outline(c,h);c.stroke();}c.restore();
+ c.save();for(const h of g.combat.hazards.active){if(phase(h)==='expired'||!g.visible(h.x,h.y,h.radius))continue;const d=info(h,true);c.strokeStyle='#10131ccc';c.lineWidth=4.5;outline(c,h);c.stroke();c.strokeStyle=d.color;c.lineWidth=stage(h)==='imminent'?2.6:1.4;outline(c,h);c.stroke();if(h.meteor&&h.age<h.delay){const t=clamp(h.age/h.delay,0,1),height=(1-t*t)*160,x=h.x-height*.25,y=h.y-height; c.fillStyle='#542a32';c.strokeStyle='#f0a18b';c.lineWidth=2;c.beginPath();c.moveTo(x-10,y-8);c.lineTo(x+4,y-12);c.lineTo(x+12,y);c.lineTo(x+3,y+10);c.lineTo(x-9,y+6);c.closePath();c.fill();c.stroke();}}c.restore();
 }
 function statusLayout(g){
  const width=Math.min(300,g.width-36),touch=window.matchMedia?.('(pointer:coarse)').matches,short=g.height<520;let x=g.width/2,y=g.height-(g.width<701?95:115);

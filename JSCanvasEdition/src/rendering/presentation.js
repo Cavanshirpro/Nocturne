@@ -40,12 +40,14 @@ function lunarMark(c,e){
 }
 function spellMarks(c,e){
  const g=e.game;if(!e.boss&&N.dist2(e,g.player)>360**2)return;
- const marks=[[e.arcaneStacks,'#e4c8ff'],[e.conductiveStacks,'#a6e8f2'],[e.lunarStacks,'#b9a7ff'],[e.soulScar>0?1:0,'#e6afd9'],[e.armorFracture>0?1:0,'#dfaa7e'],[e.crystal>0||e.brittle>0?1:0,'#bdeaff'],[e.rooted>0?1:0,'#b3d99f']].filter(([n])=>n>0).slice(0,4);
+ const marks=[[e.arcaneStacks,'#e4c8ff'],[e.conductiveStacks,'#a6e8f2'],[e.lunarStacks,'#b9a7ff'],[e.soulScar>0?1:0,'#e6afd9'],[e.armorFracture>0?1:0,'#dfaa7e'],[Math.max(e.iceStacks||0,e.crystal>0||e.brittle>0?1:0),'#bdeaff'],[e.rooted>0?1:0,'#b3d99f']].filter(([n])=>n>0).slice(0,4);
+ if(e.rooted>0){c.save();c.strokeStyle='#a4c990';c.lineWidth=1.4;for(let i=-1;i<=1;i++){c.beginPath();c.moveTo(e.x+i*8,e.y+5);c.quadraticCurveTo(e.x+i*12,e.y-5,e.x+i*4,e.y-14);c.stroke();}c.restore();}
  if(!marks.length)return;c.save();c.globalCompositeOperation='source-over';const y=e.y-96*e.scale;
  marks.forEach(([n,color],i)=>{c.fillStyle=color;for(let j=0;j<n;j++)c.fillRect(e.x+(i-(marks.length-1)/2)*10-3+j*3,y,2,3);});c.restore();
 }
 function effect(c,e,g){
  const t=1-e.life/e.total,low=g.quality==='low',still=g.reducedMotion;
+ if(e.kind==='frostNova'){c.save();c.globalCompositeOperation='source-over';const r=Math.max(1,e.radius*(still?1:.65+.35*t));c.globalAlpha=(1-t)*.8;c.strokeStyle='#c0e8f5';c.lineWidth=2;c.beginPath();c.arc(e.x,e.y,r,0,TAU);c.stroke();c.strokeStyle='#9cc9db';for(let i=0;i<8;i++){const a=i*TAU/8;c.beginPath();c.moveTo(e.x+Math.cos(a)*(r-8),e.y+Math.sin(a)*(r-8));c.lineTo(e.x+Math.cos(a)*r,e.y+Math.sin(a)*r);c.stroke();}c.restore();return true;}
  if(e.kind==='spellReaction'){c.save();c.globalCompositeOperation='source-over';c.strokeStyle=e.color;c.lineWidth=1.5;c.globalAlpha=(1-t)*.75;c.beginPath();c.arc(e.x,e.y,e.radius*(still?.7:.3+.7*t),0,TAU);c.stroke();c.restore();return true;}
  if(e.kind==='wispStrike'||e.kind==='cinder'){
   const ember=e.kind==='cinder',dx=e.x2-e.x,dy=e.y2-e.y,len=Math.hypot(dx,dy)||1,bend=Math.min(32,len*.2),cx=(e.x+e.x2)/2-dy/len*bend,cy=(e.y+e.y2)/2+dx/len*bend;

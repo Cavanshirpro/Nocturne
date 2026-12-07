@@ -24,10 +24,13 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       spells.push(damage+log((W.strikeDamage+W.strikePerRank*r)*N.wispPower(r))-log(N.wispInterval(p))+mastery);
     }
     if(w.orbit>=4&&p.relics?.cinder){const r=w.orbit,C=N.CINDER_HALO;spells.push(damage+log(C.damage+C.damagePerRank*r)+log(N.haloEmbers(r))-log(N.haloInterval(p))+Math.log1p(.06*(q.mastery?.orbit||0))+log(.65));}
+    // Conservative reaction allowance: bonuses have target cooldowns and boss resistance.
+    const combos=[['orbit','meteor'],['lightning','glacier'],['meteor','rift'],['thorn','rift'],['cannon','glacier'],['lance','bolt'],['nova','burst']];
+    const reactionPairs=combos.filter(([a,b])=>w[a]>0&&w[b]>0).length;
     const special=q.special||'slash',rank=q.arsenal?.[special]||1;
     const ritual=special==='frostfall'?(2.2+.3*rank)/12:special==='soulstorm'?(1.3+.2*rank)*(boss?1.5:4)/14:(3.6+.4*rank)/8;
     spells.push(damage+log(ritual)+Math.log1p(.06*(rank-1)));
-    return sum(spells)+crit+.14*Math.log1p(p.pierce)+.10*log(Math.max(1,p.projectileSpeed/510))+
+    return sum(spells)+crit+log(1+reactionPairs*(boss?.025:.045)+(w.meteor>=8&&p.relics?.sunstone?.04:0)+(w.orbit>=8?.035:0))+.14*Math.log1p(p.pierce)+.10*log(Math.max(1,p.projectileSpeed/510))+
       .08*log(1+(q.talents?.kindling||0)+(q.talents?.frostbite||0)+(q.talents?.focus||0))+(q.activeOath==='ember'?log(1.1):0)+.35*log(N.AscensionPower.profile(p).damage);
   }
   function baseline(coven){
