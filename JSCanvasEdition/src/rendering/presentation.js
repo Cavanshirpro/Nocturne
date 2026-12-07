@@ -20,6 +20,14 @@ function projectile(c,b,g,hostile=false){
 }
 function effect(c,e,g){
  const t=1-e.life/e.total,low=g.quality==='low',still=g.reducedMotion;
+ if(e.kind==='wispStrike'){
+  c.save();c.strokeStyle=e.color;c.lineWidth=low?1.3:2;c.beginPath();c.moveTo(e.x,e.y);
+  c.quadraticCurveTo((e.x+e.x2)/2,(e.y+e.y2)/2-16,e.x2,e.y2);c.stroke();
+  c.translate(e.x2,e.y2);c.beginPath();c.arc(0,0,still?5:4+7*t,-1.2,1.2);c.stroke();c.restore();return true;
+ }
+ if(e.kind==='wispWard'){
+  c.save();c.translate(e.x2,e.y2);const a=Math.atan2(e.y-e.y2,e.x-e.x2);c.strokeStyle=e.color;c.lineWidth=2.5;c.beginPath();c.arc(0,0,e.radius+(still?0:5*t),a-.85,a+.85);c.stroke();c.restore();return true;
+ }
  if(e.kind==='cinder'){
   c.save();c.strokeStyle=e.color;c.lineWidth=low?1.4:2.2;c.beginPath();c.moveTo(e.x,e.y);
   c.quadraticCurveTo((e.x+e.x2)/2,(e.y+e.y2)/2-24,e.x2,e.y2);c.stroke();

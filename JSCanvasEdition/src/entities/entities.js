@@ -9,7 +9,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
   const DIRECTIONS=['E','SE','S','SW','W','NW','N','NE'];
   const COVENS=Object.freeze({
     ash:{name:'The Ashkeeper',icon:'ϟ',color:'#e1b58c',text:'110 vitality · 18 damage. A dependable arcane caster.',apply:p=>{p.maxHp=p.hp=110;p.damage=18;}},
-    moon:{name:'The Moonweaver',icon:'☽',color:'#c7b5e0',text:'90 vitality · 14 damage. Starts with orbiting Moon Wisps.',apply:p=>{p.maxHp=p.hp=90;p.damage=14;p.weapons.orbit=1;p.pickupRadius=100;}},
+    moon:{name:'The Moonweaver',icon:'☽',color:'#c7b5e0',text:'90 vitality · 14 damage. Starts with Moon Wisps: lunar strikes, slowing contact and a projectile ward.',apply:p=>{p.maxHp=p.hp=90;p.damage=14;p.weapons.orbit=1;p.pickupRadius=100;}},
     storm:{name:'The Stormcaller',icon:'ϟ',color:'#9ecbd4',text:'85 vitality · 14 damage. Starts with Chain Lightning.',apply:p=>{p.maxHp=p.hp=85;p.damage=14;p.weapons.lightning=1;p.attackInterval=.66;}}
   });
   N.drawWitch=(c,images,facing,frame,x,y,w=80,h=107)=>{

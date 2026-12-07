@@ -1,0 +1,60 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later
+Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHarness} from './helpers.mjs';
+function setup(rank=1){
+  const h=createHarness(),g=h.create();g.reset('moon');g.player.weapons.orbit=rank;
+  g.player.critChance=0;g.combat.cooldown=99;
+  return {...h,g};
+}
+function foe(N,g,x,y=0){
+  const e=new N.Enemy(g,'gargoyle',x,y,++g.nextId);
+  e.maxHp=e.hp=100000;e.speed=0;g.enemies.push(e);g.hash.insert(e);return e;
+}
+test('rank I attacks beyond the orbit, slows its target and accounts for damage',()=>{
+  const {N,g}=setup(),e=foe(N,g,220),far=foe(N,g,500);
+  assert.ok(g.combat.wispStrike());assert.ok(e.hp<e.maxHp);assert.ok(e.slow>0);
+  assert.equal(far.hp,far.maxHp);assert.ok(g.stats.weapons.orbit>0);
+  assert.ok(g.combat.effects.active.some(e=>e.kind==='wispStrike'));
+});
+test('rank improves coverage, while single-target and distributed damage share a budget',()=>{
+  const a=setup(8),one=foe(a.N,a.g,210);a.g.combat.wispStrike();
+  const b=setup(8),targets=[210,220,230,240].map(x=>foe(b.N,b.g,x));
+  b.g.combat.wispStrike();assert.ok(targets.every(e=>e.hp<e.maxHp));
+  assert.ok(Math.abs(one.maxHp-one.hp-targets.reduce((sum,e)=>sum+e.maxHp-e.hp,0))<1e-8);
+  assert.ok(NumericFinite(b.g.stats.weapons.orbit));
+});
+function NumericFinite(x){return Number.isFinite(x)&&x>0;}
+test('silence, pause, preparation and delayed spawns cannot trigger lunar strikes',()=>{
+  const {N,g}=setup(),e=foe(N,g,220);e.spawnDelay=1;assert.equal(g.combat.wispStrike(),false);
+  e.spawnDelay=0;g.player.progress.silenceTime=1;assert.equal(g.combat.wispStrike(),false);
+  g.player.progress.silenceTime=0;g.state='paused';assert.equal(g.combat.wispStrike(),false);
+  g.state='playing';g.cycle.phase='INTERMISSION';assert.equal(g.combat.wispStrike(),false);
+  assert.equal(e.hp,e.maxHp);
+});
+test('the ward consumes one projectile only, cannot replace Aegis and recovers on its own clock',()=>{
+  const {g}=setup(),p=g.player,b={x:p.x,y:p.y-12,damage:1};
+  assert.ok(g.combat.wispWard(b,p.x-50,p.y-12));assert.ok(g.combat.spellTimers.wispWard>0);
+  assert.equal(g.combat.wispWard(b,p.x-50,p.y-12),false);
+  g.combat.spellTimers.wispWard=0;p.invulnerable=1;assert.equal(g.combat.wispWard(b,p.x-50,p.y-12),false);
+  p.invulnerable=0;p.progress.ward=1;assert.equal(g.combat.wispWard(b,p.x-50,p.y-12),false);
+  p.progress.ward=0;assert.ok(g.combat.wispWard(b,p.x-50,p.y-12));
+});
+test('lunar clocks survive reload and are optional for legacy saves',()=>{
+  const {N,g,create}=setup();g.combat.spellTimers.wispStrike=.31;g.combat.spellTimers.wispWard=3;
+  g.checkpoint('wave');const restored=create();assert.ok(restored.continueRun());
+  assert.equal(restored.combat.spellTimers.wispStrike,.31);assert.equal(restored.combat.spellTimers.wispWard,3);
+  const w=N.captureWorld(g);delete w.spellTimers.wispStrike;delete w.spellTimers.wispWard;assert.ok(N.validWorld(w));
+  w.spellTimers.wispWard=-1;assert.equal(N.validWorld(w),false);
+});
+test('extreme ranks retain nearby orbits and bounded effects across graphics settings',()=>{
+  let damage;
+  for(const quality of ['low','high']){
+    const {N,g}=setup(1000);g.quality=quality;g.reducedMotion=quality==='low';
+    const e=foe(N,g,210);assert.ok(g.combat.wispStrike());const hit=e.maxHp-e.hp;
+    if(damage===undefined)damage=hit;assert.equal(damage,hit);
+    assert.ok(N.wispRadius(1000)<=150);assert.ok(N.wispRange(1000)<=420);
+    assert.ok(g.combat.effects.active.filter(e=>e.kind==='wispStrike').length<=6);g.draw();
+  }
+});

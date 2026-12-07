@@ -28,12 +28,12 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       this.projectiles=new Pool(()=>new Projectile(),240);this.particles=new Pool(()=>({}),650);this.numbers=new Pool(()=>({}),55);
       this.hostile=new Pool(()=>({}),180);this.hazards=new Pool(()=>({}),24);this.effects=new Pool(()=>({}),80);
       this.remnants=new Pool(()=>({}),96);this.areas=new Pool(()=>({}),Infinity);
-      this.spellTimers={lightning:.5,nova:1,meteor:1.2,lance:.8,thorn:1.5,rift:2,rapid:.15,cannon:1.3,burst:.9,glacier:1.1,halo:.4};this.wispHits=new Map();this.mapClock=0;
+      this.spellTimers={lightning:.5,nova:1,meteor:1.2,lance:.8,thorn:1.5,rift:2,rapid:.15,cannon:1.3,burst:.9,glacier:1.1,halo:.4,wispStrike:.65,wispWard:0};this.wispHits=new Map();this.mapClock=0;
       this.audioEngine=new N.AudioEngine(game);this.soundEnabled=false;
     }
     clear(){
       for(const pool of [this.projectiles,this.particles,this.numbers,this.hostile,this.hazards,this.effects,this.remnants,this.areas])pool.clear();
-      this.wispHits.clear();Object.assign(this.spellTimers,{lightning:.5,nova:1,meteor:1.2,lance:.8,thorn:1.5,rift:2,rapid:.15,cannon:1.3,burst:.9,glacier:1.1,halo:.4});this.haloTargets.length=0;this.mapClock=0;
+      this.wispHits.clear();Object.assign(this.spellTimers,{lightning:.5,nova:1,meteor:1.2,lance:.8,thorn:1.5,rift:2,rapid:.15,cannon:1.3,burst:.9,glacier:1.1,halo:.4,wispStrike:.65,wispWard:0});this.haloTargets.length=0;this.mapClock=0;
     }
     get audio(){return this.audioEngine.context;}
     get soundEnabled(){return this.audioEngine.enabled;}
@@ -123,16 +123,49 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     }
     updateWisps(){
       const p=this.game.player,rank=p.weapons.orbit;if(!rank)return;
-      const logical=1+rank,count=Math.min(logical,32);
+      const W=N.MOON_WISPS,logical=1+rank,count=Math.min(logical,32);
       for(let i=0;i<count;i++){
         const {x,y}=N.Orbitals.wispOrigin(p,i,count,this.wispPoint);
         this.game.hash.query(x-65,y-65,x+65,y+65,this.areaCandidates);
-        for(const e of this.areaCandidates)if(e.alive&&e.spawnDelay<=0&&(e.x-x)**2+(e.y-12-y)**2<(e.radius+11)**2&&(this.wispHits.get(e.id)||-1)<this.game.time){
-          this.wispHits.set(e.id,this.game.time+.65);this.spellHit(e,(.34+.09*rank)*logical/count,'orbit');
+        for(const e of this.areaCandidates)if(e.alive&&e.spawnDelay<=0&&(e.x-x)**2+(e.y-12-y)**2<(e.radius+19)**2&&(this.wispHits.get(e.id)??-1)<=this.game.time){
+          this.wispHits.set(e.id,this.game.time+W.contactCooldown);this.spellHit(e,(W.contactDamage+W.contactPerRank*rank)*logical/count,'orbit');
+          if(e.alive)e.slow=Math.max(e.slow,e.boss?.18:.8);
           this.sound('orbit',e.x);
           if(p.evolved('orbit')&&e.alive){N.applyBurn(e,2,p.damage*.16,'orbit');}
         }
       }
+    }
+    canUseWisps(){
+      const g=this.game,p=g.player;
+      return g.state==='playing'&&p.weapons.orbit>0&&p.progress.silenceTime<=0&&(!N.WaveCycle.preparing(g)||N.AscensionWar.active(g));
+    }
+    wispStrike(){
+      if(!this.canUseWisps())return false;
+      const g=this.game,p=g.player,rank=p.weapons.orbit,W=N.MOON_WISPS,range=N.wispRange(rank),targets=this.haloTargets;
+      targets.length=0;g.hash.query(p.x-range,p.y-range,p.x+range,p.y+range,this.areaCandidates);
+      for(const e of this.areaCandidates)if(e.alive&&e.spawnDelay<=0&&N.dist2(p,e)<=range*range)targets.push(e);
+      targets.sort((a,b)=>N.dist2(p,a)-N.dist2(p,b)||a.id-b.id);
+      const count=Math.min(targets.length,N.wispTargets(rank));if(!count)return false;
+      const power=(W.strikeDamage+W.strikePerRank*rank)*N.wispPower(rank)/count,wisps=Math.min(32,1+rank);
+      for(let i=0;i<count;i++){
+        const e=targets[i],o=N.Orbitals.wispOrigin(p,Math.floor(i*wisps/count),wisps,this.wispPoint);
+        this.effect('wispStrike',o.x,o.y,e.x,e.y-12,0,'#c9b8f5',.22);
+        this.spellHit(e,power,'orbit');
+        if(e.alive)e.slow=Math.max(e.slow,e.boss?.15:.7);
+      }
+      this.sound('orbit',targets[0].x);return true;
+    }
+    wispWard(b,ox,oy){
+      const p=this.game.player;
+      // Only an otherwise damaging projectile is intercepted. Trials, hazards,
+      // melee, invulnerability and Aegis retain their original rules.
+      if(!this.canUseWisps()||p.ascension.pendingTrial||p.invulnerable>0||this.spellTimers.wispWard>0)return false;
+      if(p.progress.ward>0)return false;
+      const x=p.x,y=p.y-12,dx=b.x-ox,dy=b.y-oy,len=dx*dx+dy*dy;
+      const t=len?N.clamp(((x-ox)*dx+(y-oy)*dy)/len,0,1):0;
+      this.spellTimers.wispWard=N.wispWardInterval(p.weapons.orbit);
+      this.effect('wispWard',ox+dx*t,oy+dy*t,x,y,23,'#d4c4ff',.32);
+      this.sound('orbit',x);return true;
     }
     cinderHalo(casts=1){
       const g=this.game,p=g.player,rank=p.weapons.orbit,C=N.CINDER_HALO;
@@ -221,6 +254,11 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
           if(this[id])this[id](casts);else this.directedSpell(id,casts);this.spellTimers[id]+=casts*interval;
         }
       }
+      if(p.weapons.orbit>0){
+        this.spellTimers.wispWard=Math.max(0,this.spellTimers.wispWard-dt);
+        this.spellTimers.wispStrike=Math.max(0,this.spellTimers.wispStrike-dt);
+        if(this.spellTimers.wispStrike<=0&&this.wispStrike())this.spellTimers.wispStrike=N.wispInterval(p);
+      }
       if(p.evolved('orbit')&&(!N.WaveCycle.preparing(this.game)||N.AscensionWar.active(this.game))){
         this.spellTimers.halo-=dt;
         if(sealed)this.spellTimers.halo=Math.max(0,this.spellTimers.halo);
@@ -228,7 +266,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       }
       }
       this.updateAreas(dt);
-      if(!sealed&&!suppressAuto)this.updateWisps();this.mapClock-=dt;
+      if(!sealed&&!suppressAuto&&this.canUseWisps())this.updateWisps();this.mapClock-=dt;
       if(this.mapClock<=0){this.mapClock=1;for(const [id,until] of this.wispHits)if(until<this.game.time-1)this.wispHits.delete(id);}
       const active=this.projectiles.active;
       for(let i=active.length-1;i>=0;i--){
@@ -261,7 +299,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       }
       for(let i=this.hostile.active.length-1;i>=0;i--){
         const b=this.hostile.active[i],ox=b.x,oy=b.y;b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;
-        if(N.segmentDistance2(ox,oy,b.x,b.y,p.x,p.y-12)<(p.radius+b.radius)**2){p.hurt(b.damage);this.burst(b.x,b.y,4,'#d7a48f');this.hostile.release(i);}
+        if(N.segmentDistance2(ox,oy,b.x,b.y,p.x,p.y-12)<(p.radius+b.radius)**2){if(suppressAuto||!this.wispWard(b,ox,oy)){p.hurt(b.damage);this.burst(b.x,b.y,4,'#d7a48f');}this.hostile.release(i);}
         else if(b.life<=0)this.hostile.release(i);
         if(this.game.state!=='playing')return;
       }
@@ -302,7 +340,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     draw(c){
       const p=this.game.player;c.save();c.globalCompositeOperation='lighter';
       if(p.weapons.orbit){
-        const count=Math.min(32,1+p.weapons.orbit),radius=70+p.weapons.orbit*4;c.strokeStyle='#bcb1d022';c.lineWidth=1;c.beginPath();c.ellipse(p.x,p.y-12,radius,radius*.78,0,0,Math.PI*2);c.stroke();
+        const count=Math.min(32,1+p.weapons.orbit),radius=N.wispRadius(p.weapons.orbit);c.strokeStyle=this.spellTimers.wispWard<=0&&this.canUseWisps()&&!p.ascension.pendingTrial?'#c9b8f555':'#bcb1d022';c.lineWidth=1;c.beginPath();c.ellipse(p.x,p.y-12,radius,radius*.78,0,0,Math.PI*2);c.stroke();
         for(let i=0;i<count;i++){
           const {x,y}=N.Orbitals.wispOrigin(p,i,count,this.wispPoint);
           N.Orbitals.wisp(c,p,x,y);
