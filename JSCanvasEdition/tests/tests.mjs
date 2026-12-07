@@ -395,9 +395,10 @@ test('cosmetic draw frequency and extra particles do not change gameplay randomn
   }
   assert.equal(simulate(false),simulate(true));
 });
-test('all 29 sound recipes schedule finite, bounded voices and clean up their nodes',()=>{
+test('all 40 sound recipes schedule finite, bounded voices and clean up their nodes',()=>{
   const g=create(),a=new FakeAudioContext(),engine=g.combat.audioEngine;engine.attach(a);engine.setEnabled(true);
-  assert.equal(Object.keys(N.AudioEngine.SOUNDS).length,38);
+  assert.equal(Object.keys(N.AudioEngine.SOUNDS).length,40);
+  for(const kind of ['lunarStrike','lunarWard'])assert.ok(N.AudioEngine.SOUNDS[kind]);
   for(const kind of Object.keys(N.AudioEngine.SOUNDS)){engine.play(kind);assert.ok(engine.voices.size<=28);}
   assert.ok(engine.voices.size>0);engine.stopVoices();assert.equal(engine.voices.size,0);
   engine.dispose();assert.equal(engine.ambientSources.length,0);
