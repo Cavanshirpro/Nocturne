@@ -28,15 +28,15 @@ test('guardian moves during windup and opens only after its warning',()=>{
   const f=encounter(),{B,c,s,a}=f;
   const before=B.state(c,s,a);assert.equal(before.open,false);
   a.time=.7;const during=B.state(c,s,a);assert.equal(during.open,false);assert.ok(Math.hypot(during.x-before.x,during.y-before.y)>10);
-  a.time=2;const exposed=B.state(c,s,a);assert.equal(exposed.counterReady,true);
-  a.time=3;const stable=B.state(c,s,a);assert.equal(stable.x,exposed.x);assert.equal(stable.y,exposed.y);
+  a.time=4;a.attackCycle=0;a.attackStep=B.volleys(c,s);const exposed=B.state(c,s,a);assert.equal(exposed.counterReady,true);
+  a.time=5;const stable=B.state(c,s,a);assert.equal(stable.x,exposed.x);assert.equal(stable.y,exposed.y);
 });
 test('real charged aimed casts cannot break a shield or two layers in one counter window',()=>{
   const f=encounter(),{B,c,s,a,p}=f;
   p.damage=1e90;cast(f);assert.equal(a.progress,0);
-  a.time=2;cast(f);assert.equal(a.progress,1);assert.equal(B.state(c,s,a).counterReady,false);
+  a.time=4;a.attackCycle=0;a.attackStep=B.volleys(c,s);cast(f);assert.equal(a.progress,1);assert.equal(B.state(c,s,a).counterReady,false);
   cast(f);assert.equal(a.progress,1);
-  a.time=B.profile(c,s).cycle+2;cast(f);assert.equal(a.progress,2);
+  a.time=B.profile(c,s).cycle+4;a.attackCycle=1;a.attackStep=B.volleys(c,s);cast(f);assert.equal(a.progress,2);
   assert.ok(f.N.Ascension.valid(p.ascension));
 });
 test('guardian telegraph hits stationary player and fails without economy or vitality damage',()=>{
@@ -47,11 +47,12 @@ test('guardian telegraph hits stationary player and fails without economy or vit
   assert.equal(p.ascension.lastTrial.outcome,'failed');assert.equal(p.gold,gold);assert.equal(p.hp,hp);assert.equal(p.progress.essence,essence);
   assert.equal(g.cycle.remaining,remaining);assert.equal(g.combat.hazards.active.length,0);
 });
-test('guardian warning is emitted once per cycle and rank profiles have different patterns',()=>{
+test('guardian warnings emit once per volley and rank profiles have different patterns',()=>{
   const f=encounter(13,true),{g,B,c,s,a}=f;
   const profile=B.profile(c,s);assert.equal(profile.name,'Sovereign Core');assert.equal(new Set(profile.patterns).size,4);
   B.attack(g,c,s,a);const count=g.combat.hazards.active.length;assert.ok(count>0);
   B.attack(g,c,s,a);assert.equal(g.combat.hazards.active.length,count);
+  a.time=1.1;B.attack(g,c,s,a);assert.ok(g.combat.hazards.active.length>count);assert.equal(a.attackStep,2);
   a.time=profile.cycle+.05;B.attack(g,c,s,a);assert.ok(g.combat.hazards.active.length>count);
   assert.equal(a.attackCycle,1);
 });
@@ -64,4 +65,20 @@ test('interrupted guardian checkpoint retains rank and clears encounter on reloa
   const f=encounter(),{g,p,create}=f;g.update(.05);g.checkpoint('intermission');
   const loaded=create();assert.ok(loaded.continueRun());assert.equal(loaded.player.ascension.currentTier,p.ascension.currentTier);
   assert.equal(loaded.player.ascension.pendingTrial,null);assert.equal(loaded.player.ascension.lastTrial.outcome,'interrupted');assert.equal(loaded.combat.hazards.active.length,0);
+});
+
+test('even the first promotion has a full guardian crucible and fivefold calibrated attack workload',()=>{
+  const f=encounter(0),{N,g,A,B,c,s,a,t,p}=f;
+  assert.equal(c.id,'first-ember');assert.equal(c.stages.length,4);assert.equal(B.profile(c,s).name,'Ember Executioner');
+  assert.equal(t.benchmark.requiredAttacks,t.benchmark.normalAttacks*5);assert.ok(s.count*B.volleys(c,s)>=t.benchmark.requiredAttacks);
+  assert.ok(s.count>=15);assert.equal(B.volleys(c,s),2);assert.ok(N.Ascension.valid(p.ascension));
+  a.time=4;cast(f);assert.equal(a.progress,0,'no counter without actual emitted volleys');
+});
+test('all tier plans have a calibrated mandatory guardian and sufficient time for ritual cooldowns',()=>{
+  const f=encounter(0),{N,g,B}=f;
+  for(const t of N.ASCENSION_TIERS.slice(1)){
+    const c=N.ASCENSION_TRIALS[t.trial],s=c.stages.find(s=>s.benchmark),budget=B.benchmark(g),count=B.counterGoal(c,s,budget);
+    assert.ok(s&&count*B.volleys(c,s)>=5*budget.normalAttacks);assert.ok(count>0&&count<=s.count);
+    assert.ok(30+count*22<=s.limit);assert.ok(c.stages.some(s=>s.kind==='guard'));
+  }
 });

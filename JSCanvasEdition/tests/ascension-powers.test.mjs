@@ -4,41 +4,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import {createHarness,clearedGuardian} from './helpers.mjs';
+import {createHarness,clearedGuardian,driveObjectiveTrial} from './helpers.mjs';
 
 function setup(order=0){const h=createHarness(),g=h.create();g.reset();for(let n=1;n<=order;n++)h.N.Ascension.award(g.player,h.N.ASCENSION_TIERS[n].id,'legacy',1);return {...h,g};}
 function qualify(N,g){
   g.player.level=900;for(const id of N.SPELL_IDS){g.player.weapons[id]=400;g.player.progress.mastery[id]=20;g.player.relics[N.WEAPONS[id].relic]=true;}
   g.player.ascension.progress={completedWaves:499,guardians:499};g.stats.elites=1000;
-}
-
-// Objective integration driver: uses real abilities and game updates. Positions are arranged
-// deterministically and ambient warnings disabled; separate tests exercise failure paths.
-function driveObjectiveTrial(N,g){
-  const A=N.AscensionTrials,p=g.player;
-  g.input.clear();
-  const tick=()=>{
-    const t=p.ascension.pendingTrial;if(!t)return;
-    t.warningClock=A.current(g).warningEvery;g.combat.hazards.clear();g.update(.1);
-  };
-  for(let i=0;i<12000&&p.ascension.pendingTrial;i++){
-    const a=p.ascension.pendingTrial.arena,s=A.stage(g);
-    if(s.kind==='seal'){
-      const core=A.target(g);p.x=core.x;p.y=core.y;tick();
-    }else if(s.kind==='guard'){
-      p.x=a.x;p.y=a.y;
-      if(A.pulseAt(a)-a.time<=1&&A.pulseAt(a)>a.time&&!a.armed)g.abilities.shield();
-      tick();
-    }else{
-      const core=A.target(g),id=A.requiredSpell(g);p.x=core.x-100;p.y=core.y;
-      if(p.progress.specialRemaining<=0&&!g.abilities.charging){assert.ok(g.abilities.select(id));assert.ok(g.abilities.begin());}
-      if(g.abilities.charging&&g.abilities.charge>=s.charge*1.2&&(s.kind!=='echo'||core.counterReady)){
-        g.input.aim={active:true,x:(core.x-g.camera.x)*g.zoom+g.width/2,y:(core.y-g.camera.y)*g.zoom+g.height/2};
-        assert.ok(g.abilities.release());
-      }
-      tick();
-    }
-  }
 }
 
 function enemy(N,g,x=40,type='slime',elite=false){const e=new N.Enemy(g,type,x,0,g.nextId++,elite);e.maxHp=e.hp=1e8;e.spawnDelay=0;g.enemies.push(e);return e;}
@@ -60,8 +31,7 @@ test('all fifteen actual ordeals are completable once, preserve preparation and 
   for(let n=1;n<16;n++){
     if(n>1){const gap=N.ASCENSION_TIERS[n].earliestWave-N.ASCENSION_TIERS[n-1].earliestWave;g.wave+=gap;g.cycle.completedWave=g.wave;g.player.ascension.progress={completedWaves:g.wave,guardians:g.wave};}
     assert.equal(N.AscensionTrials.start(g),true,'start '+n);
-    if(n===1){g.input.keys.add('KeyD');g.player.dash();for(let i=0;i<1220&&g.player.ascension.pendingTrial;i++)g.update(1/60);g.input.clear();}
-    else driveObjectiveTrial(N,g);
+    driveObjectiveTrial(N,g);
     assert.equal(g.player.ascension.currentTier,N.ASCENSION_TIERS[n].id,'completed '+n);
     assert.equal(g.player.ascension.lastTrial.outcome,'completed');assert.equal(g.player.ascension.completedTrials.length,n);
     assert.ok(N.Ascension.valid(g.player.ascension));assert.equal(g.cycle.remaining,remaining);assert.equal(g.player.gold,gold);
