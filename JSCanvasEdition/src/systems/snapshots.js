@@ -22,7 +22,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     enemies:g.enemies.filter(e=>e.alive&&!e.trialEnemy).map(e=>({...take(e,[...ENEMY_FIELDS,...EXTRA_ENEMY_FIELDS,...SPELL_MARK_FIELDS,...N.SpellReactions.fields]),type:e.type,elite:e.elite,tier:e.tier,trait:e.trait,burnSource:e.burnSource,facing:e.facing,summonTimer:e.summonTimer,guardian:e.guardian?{...e.guardian}:undefined,tactics:e.tactics?{...e.tactics}:undefined,summonedBy:e.summonedBy,summonDepth:e.summonDepth})),
     loot:g.loot.filter(e=>e.alive).map(e=>({...take(e,['x','y','value','age','phase']),type:e.type,magnet:e.magnet})),
     projectiles:g.combat.projectiles.active.map(b=>({...take(b,SHOT_FIELDS),crit:b.crit,pierce:b.pierce,evolved:b.evolved,source:b.source,color:b.color,blast:b.blast,freeze:b.freeze,expose:b.expose,hitIds:[...b.hitIds]})),
-    hostile:g.combat.hostile.active.map(b=>({...take(b,SHOT_FIELDS),vfx:b.vfx||'hostile'})),hazards:g.combat.hazards.active.map(h=>({...take(h,HAZARD_FIELDS),kind:h.kind||'circle',meteor:!!h.meteor,...take(h,['inner','angle','gap','silence'])})),
+    hostile:g.combat.hostile.active.map(b=>({...take(b,SHOT_FIELDS),vfx:b.vfx||'hostile'})),hazards:g.combat.hazards.active.map(h=>({...take(h,HAZARD_FIELDS),kind:h.kind||'circle',meteor:!!h.meteor,vfx:h.vfx||'curse',...take(h,['inner','angle','gap','silence'])})),
     focusShots:g.combat.focusShots.active.filter(b=>g.enemies.some(e=>e.id===b.targetId&&e.alive&&!e.trialEnemy)).map(b=>({...b})),
     areas:g.combat.areas.active.map(a=>({...a})),cooldown:g.combat.cooldown,spellTimers:{...g.combat.spellTimers},wispHits:[...g.combat.wispHits]
   });
@@ -58,7 +58,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     if(!Array.isArray(w.projectiles)||w.projectiles.length>240||!w.projectiles.every(b=>finite(b,SHOT_FIELDS)&&b.life>0&&b.radius>0&&b.radius<50&&b.damage>=0&&typeof b.crit==='boolean'&&typeof b.evolved==='boolean'&&Number.isInteger(b.pierce)&&b.pierce>=0&&Array.isArray(b.hitIds)&&b.hitIds.every(Number.isSafeInteger)))return false;
     if(!Array.isArray(w.hostile)||w.hostile.length>180||!w.hostile.every(b=>finite(b,SHOT_FIELDS)&&b.life>0&&b.damage>=0&&b.radius>0&&b.radius<50&&(b.vfx===undefined||Object.hasOwn(N.HostileFX.styles,b.vfx))))return false;
     if(!Array.isArray(w.hazards)||w.hazards.length>24||!w.hazards.every(h=>finite(h,HAZARD_FIELDS)&&h.radius>0&&h.delay>=0&&h.duration>0&&h.age>=0&&h.damage>=0))return false;
-    if(w.hazards.some(h=>h.meteor!==undefined&&typeof h.meteor!=='boolean'||h.kind!==undefined&&(!['circle','ring','seal'].includes(h.kind)||!finite(h,['inner','angle','gap','silence'])||h.inner<0||h.inner>=h.radius||h.gap<0||h.gap>Math.PI*2||h.silence<0||h.silence>1.25)))return false;
+    if(w.hazards.some(h=>h.vfx!==undefined&&!Object.hasOwn(N.HostileFX.fieldStyles,h.vfx)||h.meteor!==undefined&&typeof h.meteor!=='boolean'||h.kind!==undefined&&(!['circle','ring','seal'].includes(h.kind)||!finite(h,['inner','angle','gap','silence'])||h.inner<0||h.inner>=h.radius||h.gap<0||h.gap>Math.PI*2||h.silence<0||h.silence>1.25)))return false;
     return Array.isArray(w.wispHits)&&w.wispHits.length<=1000&&w.wispHits.every(pair=>Array.isArray(pair)&&pair.length===2&&pair.every(Number.isFinite));
   };
   N.restoreWorld=(g,w)=>{
@@ -71,7 +71,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     if(g.sanctum?.phase==='fighting'&&g.boss?.id===g.sanctum.bossId)N.FinalGuardian.promote(g,g.boss,true);
     g.loot=w.loot.map(data=>Object.assign(new N.Loot(g,data.type,data.x,data.y,data.value),data));
     for(const data of w.projectiles){const b=g.combat.projectiles.acquire();b.reset(data.x,data.y,data.vx,data.vy,data.damage,data.crit,data.pierce,data.evolved);b.life=data.life;b.radius=data.radius;for(const k of ['source','color','blast','freeze','expose'])if(data[k]!==undefined)b[k]=data[k];if(b.source==='rapid')b.visualId=++g.combat.rapidSerial;for(const id of data.hitIds)b.hitIds.add(id);}
-    for(const [name,entries] of [['hostile',w.hostile],['hazards',w.hazards]])for(const data of entries)Object.assign(g.combat[name].acquire(),name==='hazards'?{kind:'circle',inner:0,angle:0,gap:0,silence:0,meteor:false}:{vfx:'hostile'},data);
+    for(const [name,entries] of [['hostile',w.hostile],['hazards',w.hazards]])for(const data of entries)Object.assign(g.combat[name].acquire(),name==='hazards'?{kind:'circle',inner:0,angle:0,gap:0,silence:0,meteor:false,vfx:'curse'}:{vfx:'hostile'},data);
     for(const b of w.focusShots||[])Object.assign(g.combat.focusShots.acquire(),b);
     for(const area of w.areas||[])Object.assign(g.combat.areas.acquire(),area);
     g.combat.cooldown=w.cooldown;Object.assign(g.combat.spellTimers,w.spellTimers);g.combat.wispHits=new Map(w.wispHits);

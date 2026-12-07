@@ -57,7 +57,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         const offsets=e.hp<e.maxHp*.4?[[0,0],[125,75],[-125,-75],[100,-110]]:[[0,0],[125,75],[-125,-75]];
         for(const [x,y] of offsets)g.combat.hazard(q.targetX+x,q.targetY+y,68,q.windup,this.damage(e,.16,.30),.3,{meteor:true});
       }
-      if(q.action==='riftstep'){const s=g.sanctum||e,dx=p.x-s.x,dy=p.y-s.y,d=Math.hypot(dx,dy)||1,r=Math.min((s.radius||330)-80,d);q.destinationX=s.x+dx/d*r;q.destinationY=s.y+dy/d*r;g.combat.hazard(q.destinationX,q.destinationY,85,q.windup,this.damage(e,.20,.28),.25);}
+      if(q.action==='riftstep'){const s=g.sanctum||e,dx=p.x-s.x,dy=p.y-s.y,d=Math.hypot(dx,dy)||1,r=Math.min((s.radius||330)-80,d);q.destinationX=s.x+dx/d*r;q.destinationY=s.y+dy/d*r;g.combat.hazard(q.destinationX,q.destinationY,85,q.windup,this.damage(e,.20,.28),.25,{vfx:'rift'});}
       if(q.action==='starfall')for(let i=0;i<3+q.tier;i++){
         const lead=i*55;g.combat.hazard(q.targetX+p.lastX*lead,q.targetY+p.lastY*lead,65,q.windup+i*.19,this.damage(e,.23,.26),.22,{meteor:true});
       }

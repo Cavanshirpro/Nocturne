@@ -169,7 +169,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         else if(this.charge>0){this.x+=this.chargeX*(370+this.level*3)*dt;this.y+=this.chargeY*(370+this.level*3)*dt;this.charge-=dt;movement=0;}
         else if(this.attackTimer<=0&&len<330){this.windup=.72;this.chargeX=dx/len;this.chargeY=dy/len;this.attackTimer=3.8;}
       }
-      if(this.type==='reaper'&&!this.terrified&&this.frozen<=0){this.attackTimer-=dt;if(this.attackTimer<=0&&len<220){this.game.combat.hazard(p.x,p.y,66,.9,this.damage,.35);this.castTimer=.3;this.attackTimer=3.2;}}
+      if(this.type==='reaper'&&!this.terrified&&this.frozen<=0){this.attackTimer-=dt;if(this.attackTimer<=0&&len<220){this.game.combat.hazard(p.x,p.y,66,.9,this.damage,.35,{vfx:'reaper'});this.castTimer=.3;this.attackTimer=3.2;}}
       if(this.boss&&this.frozen<=0){
         if(!this.guardian){N.Warfare.tactics(this);this.tactics.releaseTime=Math.max(0,(this.tactics.releaseTime||0)-dt);N.Warfare.dodge(this.game,this,dt);}
         if(this.guardian)N.FinalGuardian.update(this.game,this,dt);else{
@@ -178,8 +178,8 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         if(this.attackTimer<=0){
           const angry=this.hp<this.maxHp*.45;
           if(this.attackCount++%2===0){
-            this.game.combat.hazard(p.x,p.y,90,1.1,this.damage,1.4);
-            if(angry)this.game.combat.hazard(p.x+N.rand(-180,180),p.y+N.rand(-140,140),85,1.4,this.damage,1.1);
+            this.game.combat.hazard(p.x,p.y,90,1.1,this.damage,1.4,{meteor:true});
+            if(angry)this.game.combat.hazard(p.x+N.rand(-180,180),p.y+N.rand(-140,140),85,1.4,this.damage,1.1,{meteor:true});
           }else{
             const angle=Math.atan2(dy,dx),count=angry?9:7;
             for(let i=0;i<count;i++)this.game.combat.enemyShot(this.x,this.y-25,this.x+Math.cos(angle+(i-(count-1)/2)*.19)*300,this.y-25+Math.sin(angle+(i-(count-1)/2)*.19)*300,angry?190:150,this.damage*.7,this,'salvo');
@@ -227,7 +227,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       const talents=g.player.progress.talents;
       if(talents.scavenger&&g.player.kills%10===0)g.earnGold(talents.scavenger);
       if(talents.bloodledger&&g.player.kills%20===0)g.player.heal(2*talents.bloodledger);
-      if(this.trait==='volatile')g.combat.hazard(this.x,this.y,52,.9,this.damage*.7,.3);
+      if(this.trait==='volatile')g.combat.hazard(this.x,this.y,52,.9,this.damage*.7,.3,{vfx:'volatile'});
       g.combat.remains(this);g.combat.sound(this.boss?'victory':'death',this.x);
       g.loot.push(new Loot(g,'xp',this.x+N.rand(-8,8),this.y+N.rand(-8,8),this.xp));
       g.loot.push(new Loot(g,'gold',this.x+N.rand(-14,14),this.y+N.rand(-14,14),this.gold));

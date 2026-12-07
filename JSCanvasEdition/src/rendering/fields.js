@@ -93,6 +93,7 @@ function hostile(c,g,h,label){
  // Hatch only the dangerous geometry. The annulus opening stays truly empty.
  c.save();outline(c,h);c.clip();c.strokeStyle=color+(pre?'35':'65');c.lineWidth=1;const spacing=Math.max(18,r*.22);
  c.beginPath();for(let i=-(low?3:5);i<=(low?3:5);i++){const v=i*spacing;c.moveTo(h.x-r,h.y+v-r);c.lineTo(h.x+r,h.y+v+r);}c.stroke();c.restore();
+ N.HostileFX.field(c,g,h);
  if(h.kind==='ring'){
   const an=h.angle||0,inner=h.inner;for(const side of [-1,1]){const angle=an+side*h.gap/2;c.strokeStyle='#9cdbd2';c.lineWidth=2;c.beginPath();c.moveTo(h.x+Math.cos(angle)*inner,h.y+Math.sin(angle)*inner);c.lineTo(h.x+Math.cos(angle)*(r+12),h.y+Math.sin(angle)*(r+12));c.stroke();}
   const mid=(inner+r)/2,x=h.x+Math.cos(an)*mid,y=h.y+Math.sin(an)*mid;symbol(c,x,y,'feather','#b5f1df');if(label)badge(c,x,y+17,'OPEN GAP','#b5f1df',true,1/Math.max(.5,g.zoom||1));
@@ -132,7 +133,7 @@ function meteorForeground(g,c){
 function foreground(g,c){
  // Redraw exact dangerous rims after projectiles/particles so urgent geometry
  // cannot be buried by allied effects. No fill is added over a safe gap.
- c.save();for(const h of g.combat.hazards.active){if(phase(h)==='expired'||!g.visible(h.x,h.y,h.radius))continue;const d=info(h,true);c.strokeStyle='#10131ccc';c.lineWidth=4.5;outline(c,h);c.stroke();c.strokeStyle=d.color;c.lineWidth=stage(h)==='imminent'?2.6:1.4;outline(c,h);c.stroke();if(h.meteor&&h.age<h.delay){const t=clamp(h.age/h.delay,0,1),height=(1-t*t)*160,x=h.x-height*.25,y=h.y-height; c.fillStyle='#542a32';c.strokeStyle='#f0a18b';c.lineWidth=2;c.beginPath();c.moveTo(x-10,y-8);c.lineTo(x+4,y-12);c.lineTo(x+12,y);c.lineTo(x+3,y+10);c.lineTo(x-9,y+6);c.closePath();c.fill();c.stroke();}}c.restore();
+ c.save();for(const h of g.combat.hazards.active){if(phase(h)==='expired'||!g.visible(h.x,h.y,h.radius))continue;const d=info(h,true);c.strokeStyle='#10131ccc';c.lineWidth=4.5;outline(c,h);c.stroke();c.strokeStyle=d.color;c.lineWidth=stage(h)==='imminent'?2.6:1.4;outline(c,h);c.stroke();N.HostileFX.falling(c,h,g);}c.restore();
 }
 function statusLayout(g){
  const width=Math.min(300,g.width-36),touch=window.matchMedia?.('(pointer:coarse)').matches,short=g.height<520;let x=g.width/2,y=g.height-(g.width<701?95:115);

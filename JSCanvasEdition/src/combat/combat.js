@@ -339,7 +339,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     }
     hazard(x,y,radius,delay,damage,duration,options={}){
       const h=this.hazards.acquire();if(!h)return false;
-      Object.assign(h,{x,y,radius,delay,damage,duration,age:0,kind:'circle',inner:0,angle:0,gap:0,silence:0,meteor:false},options);return true;
+      Object.assign(h,{x,y,radius,delay,damage,duration,age:0,kind:'circle',inner:0,angle:0,gap:0,silence:0,meteor:false,vfx:'curse'},options);return true;
     }
     burst(x,y,count,color,style='circle'){
       if(this.game.reducedMotion||this.game.quality==='low')count=Math.ceil(count*.4);
@@ -434,7 +434,8 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         if(this.game.state!=='playing')return;
       }
       for(let i=this.hazards.active.length-1;i>=0;i--){
-        const h=this.hazards.active[i];h.age+=dt;
+        const h=this.hazards.active[i],oldAge=h.age;h.age+=dt;
+        if(oldAge<h.delay&&h.age>=h.delay||oldAge===0&&h.delay===0)this.enemyEffect('fieldImpact',h.x,h.y,h.radius,Math.max(.35,Math.min(.65,h.duration+.2)),{fieldKind:h.kind,vfx:h.vfx,meteor:h.meteor,inner:h.inner,angle:h.angle,gap:h.gap});
         const d=Math.hypot(p.x-h.x,p.y-h.y),angle=Math.atan2(p.y-h.y,p.x-h.x),delta=Math.abs(Math.atan2(Math.sin(angle-(h.angle||0)),Math.cos(angle-(h.angle||0))));
         const inside=d<h.radius+p.radius&&(h.kind!=='ring'||d+p.radius>h.inner&&delta>h.gap/2);
         if(h.age>=h.delay&&inside){if(h.damage>0)p.hurt(h.damage);if(h.silence>0)N.Warfare.silence(this.game,h.silence);}
