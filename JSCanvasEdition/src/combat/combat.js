@@ -160,12 +160,12 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     }
     wispStrike(){
       if(!this.canUseWisps())return false;
-      const g=this.game,p=g.player,rank=p.weapons.orbit,W=N.MOON_WISPS,range=N.wispRange(rank),targets=this.haloTargets;
+      const g=this.game,p=g.player,rank=p.weapons.orbit,W=N.MOON_WISPS,phase=N.moonPhase(p),range=Math.min(420,N.wispRange(rank)*phase.range),targets=this.haloTargets;
       targets.length=0;g.hash.query(p.x-range,p.y-range,p.x+range,p.y+range,this.areaCandidates);
       for(const e of this.areaCandidates)if(e.alive&&e.spawnDelay<=0&&N.dist2(p,e)<=range*range)targets.push(e);
-      targets.sort((a,b)=>N.dist2(p,a)-N.dist2(p,b)||a.id-b.id);
+      targets.sort((a,b)=>((rank>=8?(b.lunarStacks||0)-(a.lunarStacks||0):0)||N.dist2(p,a)-N.dist2(p,b)||a.id-b.id));
       const count=Math.min(targets.length,N.wispTargets(rank));if(!count)return false;
-      const power=(W.strikeDamage+W.strikePerRank*rank)*N.wispPower(rank)/count,wisps=Math.min(32,1+rank);
+      const power=(W.strikeDamage+W.strikePerRank*rank)*N.wispPower(rank)*phase.power/count,wisps=Math.min(32,1+rank);
       for(let i=0;i<count;i++){
         const e=targets[i],o=N.Orbitals.wispOrigin(p,Math.floor(i*wisps/count),wisps,this.wispPoint);
         this.lunarEffect('wispStrike',o.x,o.y,e.x,e.y-12,Math.min(36,e.radius+9),'#c9b8f5',.42);
@@ -182,7 +182,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       if(b.damage<=0||p.progress.aegisTime>0&&p.progress.aegis>0)return false;
       const x=p.x,y=p.y-12,dx=b.x-ox,dy=b.y-oy,len=dx*dx+dy*dy;
       const t=len?N.clamp(((x-ox)*dx+(y-oy)*dy)/len,0,1):0;
-      this.spellTimers.wispWard=N.wispWardInterval(p.weapons.orbit);
+      this.spellTimers.wispWard=N.wispWardInterval(p.weapons.orbit)*N.moonPhase(p).ward;
       this.lunarEffect('wispWard',ox+dx*t,oy+dy*t,x,y,28,'#b9edee',.48);
       this.wispRepulse();this.sound('lunarWard',x);return true;
     }

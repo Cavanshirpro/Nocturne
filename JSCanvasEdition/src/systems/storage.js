@@ -122,6 +122,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       if(!Array.isArray(c.slots)||c.slots.length!==4||!c.slots.every(s=>s&&typeof s.locked==='boolean'&&(s.id===null||typeof s.id==='string')&&Number.isInteger(s.price)&&s.price>=0))return false;
       if(!Number.isInteger(c.rolls)||c.rolls<0)return false;
       if(!c.stats||!['damage','damageTaken','goldEarned','elites','bosses','dashes'].every(k=>Number.isFinite(c.stats[k])&&c.stats[k]>=0))return false;
+      if(c.stats.reactions!==undefined&&(!c.stats.reactions||typeof c.stats.reactions!=='object'||Array.isArray(c.stats.reactions)||Object.entries(c.stats.reactions).some(([k,v])=>!N.SpellReactions.names.includes(k)||!Number.isFinite(v)||v<0)))return false;
       if(!c.stats.weapons||!['bolt','orbit','lightning','nova'].every(k=>Number.isFinite(c.stats.weapons[k])&&c.stats.weapons[k]>=0))return false;
       if(!N.SPELL_IDS.every(id=>c.stats.weapons[id]===undefined||Number.isFinite(c.stats.weapons[id])&&c.stats.weapons[id]>=0))return false;
       if(['ascension',...Object.keys(N.SPECIALS)].some(id=>c.stats.weapons[id]!==undefined&&(!Number.isFinite(c.stats.weapons[id])||c.stats.weapons[id]<0)))return false;

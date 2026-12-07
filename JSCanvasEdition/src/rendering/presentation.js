@@ -52,7 +52,7 @@ function effect(c,e,g){
   c.save();c.globalCompositeOperation='source-over';c.globalAlpha=Math.min(1,(1-t)*2.5);
   c.strokeStyle=ember?'#f0a16b88':'#9d83e3aa';c.lineWidth=low?3:5;c.beginPath();c.moveTo(e.x,e.y);c.quadraticCurveTo(cx,cy,e.x2,e.y2);c.stroke();
   c.strokeStyle=ember?'#ffe0a7':'#ece4ff';c.lineWidth=1.5;c.stroke();
-  const q=still?1:Math.min(1,t*2.5),x=(1-q)**2*e.x+2*(1-q)*q*cx+q*q*e.x2,y=(1-q)**2*e.y+2*(1-q)*q*cy+q*q*e.y2;
+  const hunt=!ember&&(g.player.weapons.orbit>=8||g.player.progress.mastery.orbit>=4),q=still?1:hunt?(t<.55?t/.55:Math.max(0,(1-t)/.45)):Math.min(1,t*2.5),x=(1-q)**2*e.x+2*(1-q)*q*cx+q*q*e.x2,y=(1-q)**2*e.y+2*(1-q)*q*cy+q*q*e.y2;
   c.save();c.translate(x,y);c.rotate(Math.atan2(dy,dx));crescent(c,ember?8:10,ember?'#ffc589':'#e7dfff');c.restore();
   c.translate(e.x2,e.y2);c.rotate(Math.atan2(dy,dx));c.strokeStyle=ember?'#ffb477':'#d6c5ff';c.lineWidth=2;
   c.beginPath();c.arc(0,0,Math.max(8,e.radius*(still?.65:.5+t*.5)),-1.25,1.25);c.stroke();

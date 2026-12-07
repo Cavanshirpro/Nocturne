@@ -8,8 +8,8 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
   'use strict';
   const N=window.Nocturne;
   N.SPECIALS=Object.freeze({
-    slash:{name:'Ult Slash',icon:'☽',unlock:1,cooldown:8,color:'#f3dcc4',text:'Sweep a directed arc. Hold right mouse up to 1.2s for more reach, angle and damage.'},
-    frostfall:{name:'Winter Dominion',icon:'❅',unlock:8,cooldown:12,color:'#bce7ef',text:'Aim a frost detonation up to 420 units away. Charge enlarges the blast and freeze.'},
+    slash:{name:'Ult Slash',icon:'☽',unlock:1,cooldown:8,color:'#f3dcc4',text:'Sweep a directed arc. Hold right mouse up to 1.2s for more reach, angle and damage. Full charge adds a narrow soul slash; marked targets enable a finisher.'},
+    frostfall:{name:'Winter Dominion',icon:'❅',unlock:8,cooldown:12,color:'#bce7ef',text:'Aim a frost detonation up to 420 units away. Charge enlarges the blast and freeze; full charge fractures the area with a second frost pulse.'},
     soulstorm:{name:'Soulstorm',icon:'✹',unlock:16,cooldown:14,color:'#ebafce',text:'Release piercing soul lances in every direction. Charge increases their count and power.'}
   });
   N.mergeProgression=p=>{
@@ -33,11 +33,12 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       if(id==='slash'){
         const sweep=Math.PI*(.65+charge*.55);
         g.combat.effect('slash',p.x,p.y,angle,sweep,reach,'#f6d4cf',.38);
-        for(const e of g.enemies){if(!e.alive||e.spawnDelay>0||N.dist2(e,p)>(reach+e.radius)**2)continue;const a=Math.atan2(e.y-p.y,e.x-p.x),delta=Math.atan2(Math.sin(a-angle),Math.cos(a-angle));if(Math.abs(delta)<=sweep/2+Math.asin(Math.min(1,e.radius/(Math.hypot(e.x-p.x,e.y-p.y)||1))))g.combat.spellHit(e,(3.6+.4*rank)*weight,'slash');}
+        for(const e of g.enemies){if(!e.alive||e.spawnDelay>0||N.dist2(e,p)>(reach+e.radius)**2)continue;const a=Math.atan2(e.y-p.y,e.x-p.x),delta=Math.atan2(Math.sin(a-angle),Math.cos(a-angle));if(Math.abs(delta)<=sweep/2+Math.asin(Math.min(1,e.radius/(Math.hypot(e.x-p.x,e.y-p.y)||1)))){g.combat.spellHit(e,(3.6+.4*rank)*weight,'slash');if(charge>=.95&&e.alive&&Math.abs(delta)<=sweep*.22)e.hit(p.damage*(.8+.12*rank),false,0,0,'slash',true);}}
+        if(charge>=.95)g.combat.effect('slash',p.x,p.y,angle,sweep*.44,reach,'#b9a8f0',.23);
       }else if(id==='frostfall'){
         const d=Math.hypot(target.x-p.x,target.y-p.y)||1,range=Math.min(d,420),x=p.x+Math.cos(angle)*range,y=p.y+Math.sin(angle)*range,r=110+rank*8+charge*70;
-        g.combat.effect('ring',x,y,0,0,r,'#bce7ef',.65);g.combat.burst(x,y,28,'#d2f1ff','frost');
-        for(const e of g.enemies)if(e.alive&&e.spawnDelay<=0&&(e.x-x)**2+(e.y-y)**2<(r+e.radius)**2){g.combat.spellHit(e,(2.2+.3*rank)*weight,'frostfall');e.slow=3;e.frozen=e.boss?.15:1+charge;}
+        g.combat.effect('ring',x,y,0,0,r,'#bce7ef',.65);g.combat.burst(x,y,28,'#d2f1ff','frost');if(charge>=.95)g.combat.effect('solarShock',x,y,0,0,r*.55,'#c0f0ff',.55);
+        for(const e of g.enemies)if(e.alive&&e.spawnDelay<=0&&(e.x-x)**2+(e.y-y)**2<(r+e.radius)**2){g.combat.spellHit(e,(2.2+.3*rank)*weight,'frostfall');e.slow=3;e.frozen=e.boss?.15:1+charge;if(charge>=.95&&e.alive&&(e.x-x)**2+(e.y-y)**2<(r*.55+e.radius)**2)e.hit(p.damage*(.65+.08*rank),false,0,0,'frostfall',true);}
       }else{
         g.combat.launchVolley({angle,count:12+rank*2+Math.floor(charge*8),span:Math.PI*2,damage:(1.3+.2*rank)*weight,speed:p.projectileSpeed*.85,range:510+rank*12,pierce:2+rank,source:'soulstorm',color:'#e6afd3',closed:true});
         g.combat.effect('ring',p.x,p.y,0,0,150,'#e6afd3',.5);

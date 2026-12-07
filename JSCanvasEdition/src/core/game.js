@@ -67,7 +67,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       if(this.sanctum){this.sanctum.x-=ox;this.sanctum.y-=oy;}
       this.landmarks.clear();
     }
-    freshStats(){return {damage:0,damageTaken:0,goldEarned:0,elites:0,bosses:0,dashes:0,weapons:Object.fromEntries(N.SPELL_IDS.map(id=>[id,0]))};}
+    freshStats(){return {damage:0,damageTaken:0,goldEarned:0,elites:0,bosses:0,dashes:0,reactions:{},weapons:Object.fromEntries(N.SPELL_IDS.map(id=>[id,0]))};}
     reset(coven=this.selectedCoven) {
       this.selectedCoven=N.COVENS[coven]?coven:'ash';
       this.player = new N.Player(this,this.selectedCoven); this.enemies.length = this.loot.length = 0;
@@ -117,7 +117,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       this.player.ascension=c.player.ascension?JSON.parse(JSON.stringify(c.player.ascension)):N.Migration.evaluateLegacyAscension(c,this.save.data.profile,3);
       this.player.evolutions=new Set(Object.keys(this.player.weapons).filter(id=>this.player.evolved(id)));
       this.difficulty=c.difficulty?JSON.parse(JSON.stringify(c.difficulty)):null;
-      this.selectedCoven=c.coven;this.wave=c.wave;this.time=c.time;this.stats=JSON.parse(JSON.stringify(c.stats));this.stats.weapons={...Object.fromEntries(N.SPELL_IDS.map(id=>[id,0])),...this.stats.weapons};
+      this.selectedCoven=c.coven;this.wave=c.wave;this.time=c.time;this.stats=JSON.parse(JSON.stringify(c.stats));this.stats.reactions=this.stats.reactions||{};this.stats.weapons={...Object.fromEntries(N.SPELL_IDS.map(id=>[id,0])),...this.stats.weapons};
       this.camera.x=this.player.x;this.camera.y=this.player.y;this.shake=this.hitStop=this.impactCooldown=0;this.boss=null;this.sanctum=null;
       this.player.healthTrail=this.player.hp;
       this.ui.rolls=c.rolls;
