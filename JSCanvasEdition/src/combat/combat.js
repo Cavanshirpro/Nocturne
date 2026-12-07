@@ -61,7 +61,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       this.sound('fire');this.effect('muzzle',ox,oy,0,0,21,p.evolved('bolt')?'#dfc2f4':'#e9e2ff',.18);
     }
     launchVolley({angle,count,span,damage,speed,range,pierce=0,source,color,blast=0,freeze=0,expose=0,closed=false,weight=1,origin=null}){
-      const p=this.game.player,visual=Math.min(count,this.game.quality==='low'?12:24),group=count/visual;
+      const p=this.game.player,visual=Math.min(count,source==='rapid'?24:this.game.quality==='low'?12:24),group=count/visual;
       for(let i=0;i<visual;i++){
         const roll=N.critRoll(p),power=p.damage*damage*roll.multiplier*weight*group,b=this.projectiles.acquire();
         if(!b){const existing=this.projectiles.active.find(b=>b.source===source);if(existing)existing.damage+=power*(visual-i);else {const target=this.nearest(p,range);if(target)target.hit(power*(visual-i),roll.crit,0,0,source);}break;}

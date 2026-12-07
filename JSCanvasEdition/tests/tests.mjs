@@ -595,7 +595,9 @@ test('Rapid Fire visual budget never removes logical projectiles or changes dama
   const g=create();g.reset();g.quality='high';const p=g.player;p.critChance=0;g.camera.x=p.x;g.camera.y=p.y;
   const spec={angle:0,count:24,span:.8,damage:1,speed:200,range:400,source:'rapid',color:'#ddd'};
   g.combat.launchVolley(spec);g.combat.launchVolley(spec);g.combat.launchVolley(spec);
-  const before=g.combat.projectiles.active.length,power=g.combat.projectiles.active.reduce((n,b)=>n+b.damage,0);
+  const before=g.combat.projectiles.active.length,power=g.combat.projectiles.active.reduce((n,b)=>n+b.damage,0);assert.equal(before,72);
+  const low=create();low.reset();low.quality='low';low.player.critChance=0;for(let i=0;i<3;i++)low.combat.launchVolley(spec);
+  assert.equal(low.combat.projectiles.active.length,before);assert.equal(low.combat.projectiles.active.reduce((n,b)=>n+b.damage,0),power);
   const first=g.combat.rapidVisuals();assert.ok(first.shots.length<=8);assert.equal(first.trails,false);
   const ids=first.shots.map(b=>b.visualId).join(',');g.combat.projectiles.active.reverse();assert.equal(g.combat.rapidVisuals().shots.map(b=>b.visualId).join(','),ids);
   assert.equal(g.combat.projectiles.active.length,before);assert.equal(g.combat.projectiles.active.reduce((n,b)=>n+b.damage,0),power);
