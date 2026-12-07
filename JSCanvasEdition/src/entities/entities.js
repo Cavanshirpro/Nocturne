@@ -213,10 +213,13 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       this.hp-=damage;this.flash=.1;this.hitSquash=.12;N.HostileVisuals.noteHit(this,crit,vx,vy);this.knockX+=vx*(this.boss?12:85);this.knockY+=vy*(this.boss?12:85);
       if(this.boss){this.knockX=N.clamp(this.knockX,-45,45);this.knockY=N.clamp(this.knockY,-45,45);}
       const g=this.game;
-      g.combat.burst(this.x,this.y-13,crit?13:7,'#fff9ee');
-      g.combat.number(this.x,this.y-37,String(Math.round(damage)),crit?'#e5c88a':'#e4e0d5',crit);
-      g.combat.sound(crit?'crit':'hit',this.x);
-      if(crit)g.combat.effect('impact',this.x,this.y-14,0,0,26,'#f1d5a1',.2);
+      const feedback=source!=='rapid'||g.combat.rapidFeedback(this,damage,crit);
+      if(feedback){
+        g.combat.burst(this.x,this.y-13,source==='rapid'?3:crit?13:7,'#fff9ee');
+        if(source!=='rapid')g.combat.number(this.x,this.y-37,String(Math.round(damage)),crit?'#e5c88a':'#e4e0d5',crit);
+        g.combat.sound(crit?'crit':'hit',this.x);
+        if(crit&&source!=='rapid')g.combat.effect('impact',this.x,this.y-14,0,0,26,'#f1d5a1',.2);
+      }
       if(crit){g.shake=Math.max(g.shake,3);if(g.impactCooldown<=0){g.hitStop=.025;g.impactCooldown=.16;}}
       if(this.hp>0){if(source==='bolt'&&crit&&g.player.progress.talents.kindling)N.applyBurn(this,2,g.player.damage*(.04+.025*g.player.progress.talents.kindling),'bolt');return;}
       this.alive=false;if(this.trialEnemy){g.combat.remains(this);g.combat.sound(this.boss?'victory':'death',this.x);return;}

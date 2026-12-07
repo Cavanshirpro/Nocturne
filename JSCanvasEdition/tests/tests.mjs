@@ -591,6 +591,17 @@ test('Solar Ruin processes both scheduled impacts even in one coarse update',()=
   assert.equal(g.combat.effects.active.filter(f=>f.kind==='meteorImpact').length,1);assert.equal(g.combat.effects.active.filter(f=>f.kind==='solarShock').length,1);
   const hp=e.hp;g.combat.updateAreas(.4);assert.equal(e.hp,hp);assert.equal(g.combat.areas.active.length,0);
 });
+test('Rapid Fire visual budget never removes logical projectiles or changes damage',()=>{
+  const g=create();g.reset();const p=g.player;p.critChance=0;g.camera.x=p.x;g.camera.y=p.y;
+  const spec={angle:0,count:24,span:.8,damage:1,speed:200,range:400,source:'rapid',color:'#ddd'};
+  g.combat.launchVolley(spec);g.combat.launchVolley(spec);g.combat.launchVolley(spec);
+  const before=g.combat.projectiles.active.length,power=g.combat.projectiles.active.reduce((n,b)=>n+b.damage,0);
+  const first=g.combat.rapidVisuals();assert.ok(first.shots.length<=8);assert.equal(first.trails,false);
+  const ids=first.shots.map(b=>b.visualId).join(',');g.combat.projectiles.active.reverse();assert.equal(g.combat.rapidVisuals().shots.map(b=>b.visualId).join(','),ids);
+  assert.equal(g.combat.projectiles.active.length,before);assert.equal(g.combat.projectiles.active.reduce((n,b)=>n+b.damage,0),power);
+  const e=new N.Enemy(g,'gargoyle',100,0,1);e.hp=e.maxHp=1000;e.hit(10,false,0,0,'rapid');e.hit(20,false,0,0,'rapid');
+  assert.equal(g.combat.numbers.active.filter(n=>n.rapidTarget===e.id).length,1);assert.equal(g.combat.numbers.active.find(n=>n.rapidTarget===e.id).text,'30');assert.equal(e.hp,970);
+});
 test('Soul Lance hits foes in its line and leaves off-axis foes untouched',()=>{
   const g=create();g.reset();g.player.weapons.lance=4;g.player.relics.soulchain=true;g.player.critChance=0;
   const line=new N.Enemy(g,'gargoyle',100,0,1),next=new N.Enemy(g,'gargoyle',180,0,2),off=new N.Enemy(g,'gargoyle',180,150,3);g.enemies=[line,next,off];

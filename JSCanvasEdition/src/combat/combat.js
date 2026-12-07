@@ -28,12 +28,12 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       this.projectiles=new Pool(()=>new Projectile(),240);this.particles=new Pool(()=>({}),650);this.numbers=new Pool(()=>({}),55);
       this.hostile=new Pool(()=>({}),180);this.hazards=new Pool(()=>({}),24);this.effects=new Pool(()=>({}),80);
       this.remnants=new Pool(()=>({}),96);this.areas=new Pool(()=>({}),Infinity);
-      this.spellTimers={lightning:.5,nova:1,meteor:1.2,lance:.8,thorn:1.5,rift:2,rapid:.15,cannon:1.3,burst:.9,glacier:1.1,halo:.4,wispStrike:.65,wispWard:0};this.wispHits=new Map();this.mapClock=0;
+      this.spellTimers={lightning:.5,nova:1,meteor:1.2,lance:.8,thorn:1.5,rift:2,rapid:.15,cannon:1.3,burst:.9,glacier:1.1,halo:.4,wispStrike:.65,wispWard:0};this.wispHits=new Map();this.mapClock=0;this.rapidSerial=0;
       this.audioEngine=new N.AudioEngine(game);this.soundEnabled=false;
     }
     clear(){
       for(const pool of [this.projectiles,this.particles,this.numbers,this.hostile,this.hazards,this.effects,this.remnants,this.areas])pool.clear();
-      this.wispHits.clear();Object.assign(this.spellTimers,{lightning:.5,nova:1,meteor:1.2,lance:.8,thorn:1.5,rift:2,rapid:.15,cannon:1.3,burst:.9,glacier:1.1,halo:.4,wispStrike:.65,wispWard:0});this.haloTargets.length=0;this.mapClock=0;
+      this.wispHits.clear();Object.assign(this.spellTimers,{lightning:.5,nova:1,meteor:1.2,lance:.8,thorn:1.5,rift:2,rapid:.15,cannon:1.3,burst:.9,glacier:1.1,halo:.4,wispStrike:.65,wispWard:0});this.haloTargets.length=0;this.mapClock=0;this.rapidSerial=0;
     }
     get audio(){return this.audioEngine.context;}
     get soundEnabled(){return this.audioEngine.enabled;}
@@ -68,6 +68,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         const theta=angle+(visual>1?(closed?i/visual:i/(visual-1)-.5)*span:0);
         b.reset(origin?origin.x:p.x,origin?origin.y:p.y-18,Math.cos(theta)*speed,Math.sin(theta)*speed,power,roll.crit,pierce,false);
         Object.assign(b,{life:range/speed,source,color,blast,freeze,expose,radius:source==='cannon'?10:source==='rapid'?3:6});
+        if(source==='rapid')b.visualId=++this.rapidSerial;
       }
     }
     directedSpell(id,weight=1){
@@ -79,7 +80,8 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         burst:{count:(4+rank)*count,span:1.05,damage:.55+.08*rank,speed:p.projectileSpeed*.9,range:280+rank*8,pierce:p.pierce+(evolved?1:0),expose:evolved?2:0},
         glacier:{count,span:Math.min(1.2,(count-1)*.1),damage:.9+.16*rank,speed:p.projectileSpeed*.78,range:N.boltTravel(p),pierce:0,blast:70+rank*6,freeze:evolved?.6:0}
       }[id];
-      this.launchVolley({angle,...spec,source:id,color:N.WEAPONS[id].color,weight,origin});this.sound(id);this.effect('muzzle',origin.x,origin.y,0,0,id==='cannon'?32:18,N.WEAPONS[id].color,.18);
+      this.launchVolley({angle,...spec,source:id,color:N.WEAPONS[id].color,weight,origin});this.sound(id);if(id!=='rapid')this.effect('muzzle',origin.x,origin.y,0,0,id==='cannon'?32:18,N.WEAPONS[id].color,.18);
+      else if(!this.effects.active.some(e=>e.kind==='rapidMuzzle'))this.effect('rapidMuzzle',origin.x,origin.y,0,0,8,N.WEAPONS[id].color,.10);
     }
     spellHit(enemy,multiplier,source){const p=this.game.player,roll=N.critRoll(p);enemy.hit(p.damage*multiplier*roll.multiplier,roll.crit,0,0,source);}
     effect(kind,x,y,x2,y2,radius,color,duration=.32){
@@ -253,7 +255,20 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       }
     }
     number(x,y,text,color,crit=false){
-      const n=this.numbers.acquire();if(n)Object.assign(n,{x:x+N.fxRand(-9,9),y,text,color,crit,life:.65,total:.65});
+      const n=this.numbers.acquire();if(n)Object.assign(n,{x:x+N.fxRand(-9,9),y,text,color,crit,life:.65,total:.65,rapidTarget:null,amount:0});
+    }
+    rapidFeedback(enemy,damage,crit){
+      const old=this.numbers.active.find(n=>n.rapidTarget===enemy.id);
+      if(old){old.amount+=damage;old.text=String(Math.round(old.amount));old.crit=old.crit||crit;if(crit)old.color='#e5c88a';return false;}
+      const n=this.numbers.acquire();if(n)Object.assign(n,{x:enemy.x,y:enemy.y-37,text:String(Math.round(damage)),color:crit?'#e5c88a':'#e4e0d5',crit,life:.45,total:.45,rapidTarget:enemy.id,amount:damage});
+      return !!n;
+    }
+    rapidVisuals(){
+      const visible=this.projectiles.active.filter(b=>b.source==='rapid'&&this.game.visible(b.x,b.y,50));
+      const budget=visible.length<=12?12:visible.length<=40?10:8;
+      // Stable per-projectile priority, independent of pool swap order and render time.
+      if(visible.length>budget)visible.sort((a,b)=>(Math.imul(a.visualId,0x9e3779b1)>>>0)-(Math.imul(b.visualId,0x9e3779b1)>>>0));
+      return {shots:visible.slice(0,budget),trails:visible.length<=12&&this.game.quality!=='low'&&!this.game.reducedMotion};
     }
     update(dt,suppressAuto=false){
       const p=this.game.player;
@@ -289,8 +304,8 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       if(this.mapClock<=0){this.mapClock=1;for(const [id,until] of this.wispHits)if(until<this.game.time-1)this.wispHits.delete(id);}
       const active=this.projectiles.active;
       for(let i=active.length-1;i>=0;i--){
-        const b=active[i];for(let j=4;j>0;j--){b.trailX[j]=b.trailX[j-1];b.trailY[j]=b.trailY[j-1];}
-        b.trailX[0]=b.x;b.trailY[0]=b.y;b.trailCount=Math.min(5,b.trailCount+1);
+        const b=active[i];if(b.source!=='rapid')for(let j=4;j>0;j--){b.trailX[j]=b.trailX[j-1];b.trailY[j]=b.trailY[j-1];}
+        b.trailX[0]=b.x;b.trailY[0]=b.y;b.trailCount=Math.min(b.source==='rapid'?1:5,b.trailCount+1);
         const ox=b.x,oy=b.y,step=Math.min(dt,Math.max(0,b.life));b.x+=b.vx*step;b.y+=b.vy*step;b.life-=dt;
         this.game.hash.query(Math.min(ox,b.x)-65,Math.min(oy,b.y)-65,Math.max(ox,b.x)+65,Math.max(oy,b.y)+65,this.candidates);
         let consumed=false;
@@ -366,12 +381,18 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         }
       }
       for(const b of this.projectiles.active){
-        if(!this.game.visible(b.x,b.y,50))continue;
+        if(b.source==='rapid'||!this.game.visible(b.x,b.y,50))continue;
         for(let i=b.trailCount-1;i>=0;i--){
           c.globalAlpha=(1-i/5)*.38;c.strokeStyle=b.color||'#e9e2ff';c.lineWidth=Math.max(.8,4-i*.65);c.beginPath();c.moveTo(b.trailX[i],b.trailY[i]);c.lineTo(i?b.trailX[i-1]:b.x,i?b.trailY[i-1]:b.y);c.stroke();
         }
         c.globalAlpha=1;N.Appearance.projectile(c,b,this.game);
       }
+      const rapid=this.rapidVisuals();c.save();c.globalCompositeOperation='source-over';
+      for(const b of rapid.shots){
+        if(rapid.trails&&b.trailCount){const speed=Math.hypot(b.vx,b.vy)||1;c.globalAlpha=.25;c.strokeStyle=b.color;c.lineWidth=1;c.beginPath();c.moveTo(b.x,b.y);c.lineTo(b.x-b.vx/speed*7,b.y-b.vy/speed*7);c.stroke();}
+        c.globalAlpha=.85;N.Appearance.projectile(c,b,this.game);
+      }
+      c.restore();c.globalAlpha=1;
       for(const b of this.hostile.active){
         if(!this.game.visible(b.x,b.y,30))continue;
         N.Appearance.projectile(c,b,this.game,true);
