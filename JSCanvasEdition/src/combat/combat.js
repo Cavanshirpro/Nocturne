@@ -159,6 +159,11 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       const g=this.game,p=g.player;
       return g.state==='playing'&&p.weapons.orbit>0&&p.progress.silenceTime<=0&&(!N.WaveCycle.preparing(g)||N.AscensionWar.active(g));
     }
+    trialFocusVolley(target,charge){
+      const p=this.game.player,count=Math.min(8,1+p.weapons.orbit),color=p.evolved('orbit')?'#f1b075':'#d4bfff';
+      for(let i=0;i<count;i++){const o=N.Orbitals.wispOrigin(p,i,count);this.lunarEffect('trialFocusBolt',o.x,o.y,target.x,target.y,8,color,.28+i*.018);}
+      this.lunarEffect('lunarFocusImpact',target.x,target.y,0,0,Math.min(65,target.radius+20),color,.5);
+    }
     launchFocus(target,charge){
       const g=this.game,p=g.player,count=Math.min(32,1+p.weapons.orbit);
       if(this.focusShots.active.length||!target?.alive||!p.weapons.orbit)return false;

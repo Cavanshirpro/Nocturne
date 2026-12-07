@@ -82,3 +82,20 @@ test('all tier plans have a calibrated mandatory guardian and sufficient time fo
     assert.ok(30+count*22<=s.limit);assert.ok(c.stages.some(s=>s.kind==='guard'));
   }
 });
+
+test('Guardian Echo rotates Lunar Focus only for builds that can select it',()=>{
+ const f=encounter(0),{g,p,A,a}=f;a.progress=2;
+ assert.equal(A.requiredSpell(g),'lunarFocus');p.weapons.orbit=0;
+ assert.equal(A.requiredSpell(g),'slash');
+});
+test('Lunar Focus requires a real core lock, sufficient charge and an exposed counter window',()=>{
+ const f=encounter(),{g,p,A,B,c,s,a}=f;a.progress=s.spells.indexOf('lunarFocus');
+ assert.equal(A.requiredSpell(g),'lunarFocus');
+ a.time=4;a.attackCycle=0;a.attackStep=B.volleys(c,s);const core=A.target(g);
+ p.x=core.x-100;p.y=core.y;const aim=(x,y)=>g.input.aim={active:true,x:(x-g.camera.x)*g.zoom+g.width/2,y:(y-g.camera.y)*g.zoom+g.height/2};
+ assert.ok(g.abilities.select('lunarFocus'));aim(core.x+200,core.y);assert.ok(g.abilities.begin());g.abilities.update(1.2);assert.equal(g.abilities.release(),false);
+ const before=a.progress;aim(core.x,core.y);assert.ok(g.abilities.begin());g.abilities.update(.1);assert.ok(g.abilities.release());assert.equal(a.progress,before);
+ p.progress.specialRemaining=0;assert.ok(g.abilities.begin());g.abilities.update(1.2);assert.ok(g.abilities.focusTarget?.trialCore);assert.ok(g.abilities.release());
+ assert.equal(a.progress,before+1);assert.equal(a.counterCycle,0);assert.ok(g.combat.effects.active.some(e=>e.kind==='trialFocusBolt'));assert.equal(g.combat.focusShots.active.length,0);
+ p.progress.specialRemaining=0;assert.ok(g.abilities.begin());g.abilities.update(1.2);assert.ok(g.abilities.release());assert.equal(a.progress,before+1);
+});

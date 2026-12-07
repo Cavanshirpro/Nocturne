@@ -27,10 +27,11 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     constructor(game){this.game=game;this.charging=false;this.charge=0;this.focusTarget=null;this.focusAim=null;this.focusManual=false;}
     aim(){const g=this.game,p=g.player,a=g.input.aim;return a?.active?{x:g.camera.x+(a.x-g.width/2)/g.zoom,y:g.camera.y+(a.y-g.height/2)/g.zoom}:{x:p.x+p.lastX*240,y:p.y+p.lastY*240};}
     focusing(){return this.charging&&this.game.player.progress.special==='lunarFocus';}
-    focusAllowed(){const g=this.game;return N.canSelectSpecial(g.player,'lunarFocus')&&(!N.WaveCycle.preparing(g)||N.AscensionWar.active(g));}
+    focusAllowed(){const g=this.game;return N.canSelectSpecial(g.player,'lunarFocus')&&(!N.WaveCycle.preparing(g)||N.AscensionWar.active(g)||N.AscensionTrials.stage(g)?.kind==='echo');}
     focusValid(e){const g=this.game,p=g.player;return !!e&&e.alive&&e.spawnDelay<=0&&N.dist2(p,e)<=N.lunarFocusRange(p)**2&&g.visible(e.x,e.y,40);}
     focusCandidates(){
       const g=this.game,p=g.player,a=this.aim(),mouse=g.input.aim?.active;
+      if(N.AscensionTrials.stage(g)?.kind==='echo'){const core=N.AscensionTrials.focusLock(g,a);return core?[{e:core,score:0}]:[];}
       const score=e=>mouse?Math.max(0,Math.hypot(e.x-a.x,e.y-30*Math.min(2,e.scale||1)-a.y)-e.radius*.55)+Math.hypot(e.x-p.x,e.y-p.y)*.035:Math.hypot(e.x-p.x,e.y-p.y);
       return g.enemies.filter(e=>this.focusValid(e)).map(e=>({e,score:score(e)})).sort((a,b)=>a.score-b.score||a.e.id-b.e.id);
     }
@@ -84,7 +85,12 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     releaseFocus(){
       const g=this.game,p=g.player,q=p.progress,charge=N.clamp(this.charge/1.2,0,1);
       if(g.state!=='playing'||q.silenceTime>0||q.specialRemaining>0||!this.focusAllowed()){this.cancel();return false;}
-      const target=this.refreshFocus();if(!target){this.cancel();g.ui.toast('LUNAR FOCUS · NO TARGET');return false;}
+      const target=this.refreshFocus();if(!target){this.cancel();g.ui.toast(N.AscensionTrials.stage(g)?.kind==='echo'?'Lunar Focus · aim at the core within range':'LUNAR FOCUS · NO TARGET');return false;}
+      if(target.trialCore){
+        const aim=this.aim(),accepted=N.AscensionTrials.ritual(g,'lunarFocus',charge,aim);
+        if(accepted)g.combat.trialFocusVolley(target,charge);
+        this.cancel();q.specialRemaining=N.lunarFocusCooldown(p);p.cast(aim);N.AscensionPower.ritual(g);g.stats.specials=(g.stats.specials||0)+1;g.combat.sound('lunarStrike',target.x);return true;
+      }
       const launched=g.combat.launchFocus(target,charge);
       this.cancel();if(!launched)return false;
       q.specialRemaining=N.lunarFocusCooldown(p);p.cast(target);if(!g.reducedMotion)g.shake=Math.max(g.shake,5+charge*6);
@@ -122,7 +128,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         else {this.charge=Math.min(1.2,this.charge+dt);if(this.focusing()){
           const old=this.focusTarget;this.refreshFocus();const g=this.game;
           if(this.focusTarget&&!g.reducedMotion)g.shake=Math.max(g.shake,.7+this.charge*1.7);
-          if(this.focusTarget&&old!==this.focusTarget)g.combat.sound('lunarWard',this.focusTarget.x);
+          if(this.focusTarget&&old?.id!==this.focusTarget.id)g.combat.sound('lunarWard',this.focusTarget.x);
         }}
       }
       q.demonTime=Math.max(0,q.demonTime-dt);

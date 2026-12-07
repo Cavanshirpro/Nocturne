@@ -8,9 +8,9 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
     const list=[phase('seal','Seal Conquest',24+n,2+Math.floor(n/6),{hold}),phase('ritual','Arcane Precision',30+n,2,{charge,spells:['slash','frostfall']})];
     list.push(phase('guard','Aegis Resonance',31+10*Math.floor((n-1)/4),2+Math.floor((n-1)/4)));
     // Static upper bound keeps interrupted saves readable; live goal is snapshotted per attempt.
-    list.push(phase('echo','Guardian Echo',1200,64,{charge,spells:n===1?['slash','frostfall']:['slash','frostfall','soulstorm'],benchmark:true}));
+    list.push(phase('echo','Guardian Echo',1200,64,{charge,spells:n===1?['slash','frostfall','lunarFocus']:['slash','frostfall','soulstorm','lunarFocus'],benchmark:true}));
     if(n>=8)list.push(phase('seal','Fractured Dominion',30+n,3+Math.floor(n/8),{hold:hold+.3}));
-    if(n>=12)list.push(phase('echo','Sovereign Core',24+6*19,6,{charge:.8,spells:['frostfall','soulstorm','slash']}));
+    if(n>=12)list.push(phase('echo','Sovereign Core',24+6*19,6,{charge:.8,spells:['frostfall','soulstorm','slash','lunarFocus']}));
     list.push(phase('war','Legion of the Ascendant',180+n*6,3+Math.floor(n/5)));
     return list;
   }
@@ -48,7 +48,9 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
       const radius=s.kind==='seal'?180:s.kind==='echo'?220:150;
       return {x:a.x+Math.cos(angle)*radius,y:a.y+Math.sin(angle)*radius,radius:s.kind==='seal'?68:30};
     },
-    requiredSpell(g){const a=g.player.ascension.pendingTrial?.arena,s=this.stage(g);return s?.spells?.[a.progress%s.spells.length];},
+    requiredSpell(g){const p=g.player,a=p.ascension.pendingTrial?.arena,s=this.stage(g);if(!a||!s?.spells)return undefined;const spells=s.kind==='echo'?s.spells.filter(id=>N.canSelectSpecial(p,id)):s.spells;return spells[a.progress%spells.length];},
+    focusCore(g){const s=this.stage(g),a=g.player.ascension.pendingTrial?.arena;if(s?.kind!=='echo'||!a)return null;const b=this.target(g);return {...b,trialCore:true,id:'ascension-core',scale:1,alive:true,spawnDelay:0};},
+    focusLock(g,aim){const core=this.focusCore(g),p=g.player;if(!core||!aim||N.dist2(core,p)>N.lunarFocusRange(p)**2||Math.hypot(aim.x-core.x,aim.y-core.y)>core.radius+12||!g.visible(core.x,core.y,40))return null;return core;},
     pulseAt(a){return (a.firstPulse||4)+a.progress*GUARD_INTERVAL;},
     guardTarget(g){const a=g.player.ascension.pendingTrial.arena,angle=a.index*.85+a.progress*2.4;return {x:a.x+Math.cos(angle)*155,y:a.y+Math.sin(angle)*155,radius:80};},
     guardState(g){
@@ -71,12 +73,15 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
     remaining(g){const a=g.player.ascension.pendingTrial?.arena,s=this.stage(g),c=this.current(g);return a&&s?Math.max(0,s.limit-a.time):Math.max(0,(c?.duration||0)-(g.player.ascension.pendingTrial?.elapsed||0));},
     ritual(g,id,charge,target){
       const t=g.player.ascension.pendingTrial,a=t?.arena,s=this.stage(g),p=g.player;
-      if(!a||!s||!['ritual','echo'].includes(s.kind)||a.progress>=s.count||id!==this.requiredSpell(g)||charge+1e-9<s.charge)return false;
+      if(!a||!s||!['ritual','echo'].includes(s.kind)||a.progress>=s.count)return false;
+      const required=this.requiredSpell(g);if(id!==required){g.ui.toast('Required spell: '+N.SPECIALS[required].name+' · Z to switch');return false;}
+      if(charge+1e-9<s.charge){g.ui.toast(N.SPECIALS[required].name+' · charge at least '+Math.ceil(s.charge*100)+'%');return false;}
       const core=this.target(g);if(s.kind==='echo'&&!core.counterReady){g.ui.toast(core.open?'Counter already used. Wait for the next attack.':'Guardian shielded. Wait for the exposed window.');return false;}
       const dx=core.x-p.x,dy=core.y-p.y,d=Math.hypot(dx,dy),angle=Math.atan2(target.y-p.y,target.x-p.x),rank=p.progress.arsenal[id];
       let hit=false;
       if(id==='slash')hit=d<=170+rank*10+charge*110+core.radius&&Math.abs(angleDelta(Math.atan2(dy,dx),angle))<=Math.PI*(.65+charge*.55)/2+Math.asin(Math.min(1,core.radius/(d||1)));
       else if(id==='frostfall'){const r=Math.min(420,Math.hypot(target.x-p.x,target.y-p.y));hit=Math.hypot(core.x-p.x-Math.cos(angle)*r,core.y-p.y-Math.sin(angle)*r)<=110+rank*8+charge*70+core.radius;}
+      else if(id==='lunarFocus')hit=s.kind==='echo'&&N.canSelectSpecial(p,id)&&!!this.focusLock(g,target);
       else { // Soulstorm is radial: require proximity to its calibrated resonance range.
         hit=d<=240+charge*90;
       }

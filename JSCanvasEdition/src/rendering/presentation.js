@@ -37,14 +37,15 @@ function lunarFocus(c,g){
  const e=a.focusTarget,t=N.clamp(a.charge/1.2,0,1),time=g.reducedMotion?0:g.time;
  c.save();c.globalCompositeOperation='source-over';
  if(!e){c.strokeStyle='#c9b8f5aa';c.lineWidth=1.5;c.beginPath();c.arc(p.x,p.y,N.lunarFocusRange(p),0,TAU);c.stroke();c.restore();return;}
- const color=p.evolved('orbit')?'#ffce95':'#e2d4ff',x=e.x,y=e.y-30*Math.min(2,e.scale||1),r=Math.max(26,e.radius+17)+(1-t)*10;
+ const color=p.evolved('orbit')?'#ffce95':'#e2d4ff',x=e.x,y=e.trialCore?e.y:e.y-30*Math.min(2,e.scale||1),r=Math.max(26,e.radius+17)+(1-t)*10;
  // A stable, high-contrast lock reticle survives crowded scenes and camera shake.
  c.translate(x,y);c.strokeStyle='#151521';c.lineWidth=6;c.beginPath();c.arc(0,0,r,0,TAU);c.stroke();
  c.strokeStyle=color;c.lineWidth=2;c.beginPath();c.arc(0,0,r,0,TAU);c.stroke();
  c.lineWidth=3;for(let i=0;i<4;i++){const q=i*TAU/4+time*.4;c.beginPath();c.arc(0,0,r+7,q-.28,q+.28);c.stroke();}
  c.strokeStyle='#f3eeff';c.lineWidth=3;c.beginPath();c.arc(0,0,r+12,-Math.PI/2,-Math.PI/2+TAU*t);c.stroke();
  c.textAlign='center';c.font='bold 11px Arial';c.fillStyle=color;c.strokeStyle='#11131c';c.lineWidth=4;
- const label=t>=1?'FULL LOCK · RELEASE':'LUNAR LOCK · '+Math.floor(t*100)+'%';
+ const trial=e.trialCore,required=trial?N.AscensionTrials.requiredSpell(g):null,ready=trial&&e.counterReady&&required==='lunarFocus'&&t+1e-9>=N.AscensionTrials.stage(g).charge;
+ const label=trial?(ready?'Lunar Focus · RELEASE':!e.counterReady?'Lunar Focus · WAIT FOR EXPOSED':'Lunar Focus · '+Math.floor(t*100)+'%'):t>=1?'FULL LOCK · RELEASE':'LUNAR LOCK · '+Math.floor(t*100)+'%';
  c.strokeText(label,0,-r-19);c.fillText(label,0,-r-19);
  c.translate(0,r+24);c.fillStyle='#191822';c.fillRect(-45,-3,90,5);c.fillStyle=color;c.fillRect(-45,-3,90*t,5);c.restore();
 }
@@ -75,6 +76,10 @@ function effect(c,e,g){
  if(e.kind==='spellReaction'){
   c.save();c.globalCompositeOperation='source-over';c.strokeStyle=e.color;c.lineWidth=1.5;c.globalAlpha=(1-t)*.75;const r=e.radius*(still?.7:.3+.7*t);c.beginPath();c.arc(e.x,e.y,r,0,TAU);c.stroke();
   c.translate(e.x,e.y);c.beginPath();if(e.reaction==='Cryo-Conduction'||e.reaction==='Overload'){c.moveTo(-r*.5,-r*.45);c.lineTo(r*.12,-r*.12);c.lineTo(-r*.16,r*.12);c.lineTo(r*.5,r*.45);}else if(e.reaction==='Moonburst'||e.reaction==='Searing Moon'){c.arc(0,0,r*.45,-1.3,1.3);c.quadraticCurveTo(-r*.32,0,r*.45*Math.cos(-1.3),r*.45*Math.sin(-1.3));}else if(e.reaction==='Singularity Impact'){c.arc(0,0,r*.48,0,Math.PI*1.65);c.moveTo(r*.22,0);c.arc(0,0,r*.22,0,Math.PI*1.5);}else{for(let i=0;i<4;i++){const a=i*TAU/4;c.moveTo(Math.cos(a)*r*.22,Math.sin(a)*r*.22);c.lineTo(Math.cos(a)*r*.63,Math.sin(a)*r*.63);}}c.stroke();c.restore();return true;
+ }
+ if(e.kind==='trialFocusBolt'){
+  const dx=e.x2-e.x,dy=e.y2-e.y,len=Math.hypot(dx,dy)||1,q=N.clamp(t,0,1),bend=still?0:Math.min(24,len*.12)*Math.sin(q*Math.PI),x=e.x+dx*q-dy/len*bend,y=e.y+dy*q+dx/len*bend;
+  c.save();c.globalCompositeOperation='source-over';c.translate(x,y);c.rotate(Math.atan2(dy,dx));c.globalAlpha=Math.min(1,(1-q)*4);if(!still){c.fillStyle=e.color+'66';c.beginPath();c.moveTo(5,0);c.lineTo(-18,-4);c.lineTo(-18,4);c.closePath();c.fill();}crescent(c,8,e.color);crescent(c,4,'#fff5ff');c.restore();return true;
  }
  if(e.kind==='lunarFocusImpact'){
   const q=still?1:t,r=e.radius;
