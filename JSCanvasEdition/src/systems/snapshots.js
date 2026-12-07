@@ -18,7 +18,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     schema:1,sanctum:g.sanctum?{...g.sanctum}:null,worldOrigin:{...g.worldOrigin},waveTime:g.waveTime,spawnClock:g.spawnClock,threatClock:g.threatClock,autosaveClock:0,nextId:g.nextId,
     overlordSpawned:!!g.overlordSpawned,bossSpawned:g.bossSpawned,bossDefeated:g.bossDefeated,waveKills:g.waveKills,waveDamage:g.waveDamage,
     player:take(g.player,PLAYER_TRANSIENT),facing:g.player.facing,
-    enemies:g.enemies.filter(e=>e.alive).map(e=>({...take(e,[...ENEMY_FIELDS,...EXTRA_ENEMY_FIELDS]),type:e.type,elite:e.elite,tier:e.tier,trait:e.trait,burnSource:e.burnSource,facing:e.facing,summonTimer:e.summonTimer,guardian:e.guardian?{...e.guardian}:undefined,tactics:e.tactics?{...e.tactics}:undefined,summonedBy:e.summonedBy,summonDepth:e.summonDepth})),
+    enemies:g.enemies.filter(e=>e.alive&&!e.trialEnemy).map(e=>({...take(e,[...ENEMY_FIELDS,...EXTRA_ENEMY_FIELDS]),type:e.type,elite:e.elite,tier:e.tier,trait:e.trait,burnSource:e.burnSource,facing:e.facing,summonTimer:e.summonTimer,guardian:e.guardian?{...e.guardian}:undefined,tactics:e.tactics?{...e.tactics}:undefined,summonedBy:e.summonedBy,summonDepth:e.summonDepth})),
     loot:g.loot.filter(e=>e.alive).map(e=>({...take(e,['x','y','value','age','phase']),type:e.type,magnet:e.magnet})),
     projectiles:g.combat.projectiles.active.map(b=>({...take(b,SHOT_FIELDS),crit:b.crit,pierce:b.pierce,evolved:b.evolved,source:b.source,color:b.color,blast:b.blast,freeze:b.freeze,expose:b.expose,hitIds:[...b.hitIds]})),
     hostile:g.combat.hostile.active.map(b=>take(b,SHOT_FIELDS)),hazards:g.combat.hazards.active.map(h=>({...take(h,HAZARD_FIELDS),kind:h.kind||'circle',...take(h,['inner','angle','gap','silence'])})),

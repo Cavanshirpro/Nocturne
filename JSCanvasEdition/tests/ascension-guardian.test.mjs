@@ -69,7 +69,7 @@ test('interrupted guardian checkpoint retains rank and clears encounter on reloa
 
 test('even the first promotion has a full guardian crucible and fivefold calibrated attack workload',()=>{
   const f=encounter(0),{N,g,A,B,c,s,a,t,p}=f;
-  assert.equal(c.id,'first-ember');assert.equal(c.stages.length,4);assert.equal(B.profile(c,s).name,'Ember Executioner');
+  assert.equal(c.id,'first-ember');assert.equal(c.stages.length,5);assert.equal(B.profile(c,s).name,'Ember Executioner');
   assert.equal(t.benchmark.requiredAttacks,t.benchmark.normalAttacks*5);assert.ok(s.count*B.volleys(c,s)>=t.benchmark.requiredAttacks);
   assert.ok(s.count>=15);assert.equal(B.volleys(c,s),2);assert.ok(N.Ascension.valid(p.ascension));
   a.time=4;cast(f);assert.equal(a.progress,0,'no counter without actual emitted volleys');

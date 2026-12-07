@@ -36,7 +36,8 @@ export function driveObjectiveTrial(N,g){
   for(let i=0;i<16000&&p.ascension.pendingTrial;i++){
     const t=p.ascension.pendingTrial,a=t.arena,s=A.stage(g),core=A.target(g);
     t.warningClock=A.current(g).warningEvery;g.combat.hazards.clear();
-    if(s.kind==='seal'){p.x=core.x;p.y=core.y;}
+    if(s.kind==='war'){p.x=a.x;p.y=a.y;for(const e of g.enemies)if(e.trialEnemy){e.spawnDelay=0;e.hit(1e150,false,0,0,'bolt');}}
+    else if(s.kind==='seal'){p.x=core.x;p.y=core.y;}
     else if(s.kind==='guard'){const ward=A.guardTarget(g);p.x=ward.x;p.y=ward.y;if(A.pulseAt(a)-a.time<=1&&A.pulseAt(a)>a.time&&!a.armed)g.abilities.shield();}
     else {const id=A.requiredSpell(g);p.x=core.x-100;p.y=core.y;
       if(p.progress.specialRemaining<=0&&!g.abilities.charging){g.abilities.select(id);g.abilities.begin();}

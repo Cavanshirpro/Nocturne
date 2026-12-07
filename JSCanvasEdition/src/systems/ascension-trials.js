@@ -11,6 +11,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
     list.push(phase('echo','Guardian Echo',1200,64,{charge,spells:n===1?['slash','frostfall']:['slash','frostfall','soulstorm'],benchmark:true}));
     if(n>=8)list.push(phase('seal','Fractured Dominion',30+n,3+Math.floor(n/8),{hold:hold+.3}));
     if(n>=12)list.push(phase('echo','Sovereign Core',24+6*19,6,{charge:.8,spells:['frostfall','soulstorm','slash']}));
+    list.push(phase('war','Legion of the Ascendant',180+n*6,3+Math.floor(n/5)));
     return list;
   }
   N.ASCENSION_TRIALS=Object.freeze(Object.fromEntries(N.ASCENSION_TIERS.slice(1).map(t=>{
@@ -18,7 +19,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
     return [t.trial,Object.freeze({id:t.trial,tierId:t.id,name:first?'First Ember':t.name+' · '+t.power.name,implemented:true,duration,
       distance:0,dashes:0,turns:0,leg:140+n*6,stages,arenaRadius:440,
       warningEvery:first?4:Math.max(2.5,4-n*.1),warningDelay:first?1.2:Math.max(.8,1.25-n*.025),radius:first?50:50+n*2,
-      description:stages.map(p=>p.benchmark?p.name+' (5× normal boss attack budget)':p.name+' ('+p.count+' objectives, '+p.limit+'s)').join(' → ')+'. Stay in the arena. Capture seals, aim charged rituals at the marked core, and time Aegis to the pulse. Guardians alternate attacks with exposed counter windows; stay inside the shrinking arena at higher ranks. No XP, gold or loot.'
+      description:stages.map(p=>p.benchmark?p.name+' (5× normal boss attack budget)':p.name+' ('+p.count+' objectives, '+p.limit+'s)').join(' → ')+'. Stay in the arena. Capture seals, aim charged rituals at the marked core, and time Aegis to the pulse. Defeat the Legion and its commander with real spells and three integrity charges. Guardians alternate attacks with exposed counter windows; stay inside the shrinking arena at higher ranks. No XP, gold or loot.'
     })];
   })));
   const angleDelta=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
@@ -40,6 +41,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
     announce(g){const phase=this.stage(g);if(phase)g.ui.banner(phase.name.toUpperCase(),this.instruction(g));},
     target(g){
       const a=g.player.ascension.pendingTrial?.arena,s=this.stage(g);if(!a||!s)return null;
+      if(s.kind==='war')return null;
       if(s.kind==='echo')return N.AscensionGuardian.state(this.current(g),s,a);
       const angle=(a.index*.85+a.progress*2.4)+Math.PI/4;
       const radius=s.kind==='seal'?180:s.kind==='echo'?220:150;
@@ -51,6 +53,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
     instruction(g){
       const t=g.player.ascension.pendingTrial,a=t?.arena,s=this.stage(g);
       if(!a||!s)return '';
+      if(s.kind==='war')return N.AscensionWar.instruction(g,s,a);
       if(s.kind==='seal')return 'Hold the marked seal · '+a.progress+'/'+s.count+' · '+a.hold.toFixed(1)+'/'+s.hold.toFixed(1)+'s';
       if(s.kind==='guard')return 'Reach the marked moving ward · Aegis (E) in final 1.2s · '+a.progress+'/'+s.count+' · pulse '+Math.max(0,this.pulseAt(a)-a.time).toFixed(1)+'s';
       const boss=s.kind==='echo'?N.AscensionGuardian.state(this.current(g),s,a):null;
@@ -83,7 +86,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
     finish(g,outcome,reason){
       const p=g.player,s=p.ascension,t=s.pendingTrial,c=this.current(g);if(!t||!c)return false;
       if(!['completed','failed'].includes(outcome)||outcome==='completed'&&(!N.WaveCycle.preparing(g)||g.state!=='playing'||!this.meets(g,t,c)||!N.Ascension.evaluate(p,g,c.tierId).eligible))return false;
-      s.pendingTrial=null;s.lastTrial={id:c.id,outcome,reason};g.combat.clear();g.abilities.cancel();
+      N.AscensionWar.clean(g);s.pendingTrial=null;s.lastTrial={id:c.id,outcome,reason};g.combat.clear();g.abilities.cancel();
       if(outcome==='completed'){if(!s.completedTrials.includes(c.id))s.completedTrials.push(c.id);N.Ascension.advance(p,g,c.tierId);}
       else g.ui.toast(c.name+': '+reason);
       g.checkpoint('intermission');return true;
@@ -91,6 +94,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
     nextStage(g,t,c){
       const a=t.arena;a.index++;a.time=0;a.progress=0;a.hold=0;a.armed=false;delete a.attackCycle;delete a.attackStep;delete a.counterCycle;a.firstPulse=this.stage(g)?.kind==='guard'?Math.max(4,g.player.progress.aegisRemaining+1.5):4;t.warningClock=0;g.combat.clear();g.abilities.cancel();
       if(a.index===c.stages.length)return this.finish(g,'completed','All Ascension objectives mastered.');
+      if(this.stage(g)?.kind==='war')N.AscensionWar.init(g,a);
       this.announce(g);return true;
     },
     warnings(g,t,c){
@@ -110,6 +114,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
         a.time+=dt;
         if(Math.hypot(p.x-a.x,p.y-a.y)>N.AscensionGuardian.arenaRadius(c,s,a))return this.finish(g,'failed','You left the trial arena.');
         if(a.time>s.limit)return this.finish(g,'failed',s.name+' time limit expired.');
+        if(s.kind==='war')N.AscensionWar.update(g,c,s,a,dt);
         if(s.kind==='seal'&&a.progress<s.count){
           const core=this.target(g);
           if(Math.hypot(p.x-core.x,p.y-core.y)<=core.radius-p.radius&&p.dashTimer<=0)a.hold+=dt;else a.hold=0;
@@ -123,15 +128,23 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
       if(!a||s?.kind!=='guard'){
         if(a&&s?.kind==='echo')N.AscensionGuardian.attack(g,c,s,a);
         else {t.warningClock-=dt;if(t.warningClock<=0&&(a||t.elapsed<c.duration-1.5)){this.warnings(g,t,c);t.warningClock=c.warningEvery;}}
-        for(const h of g.combat.hazards.active)if(h.age+dt>=h.delay&&h.age<h.delay+h.duration&&N.Fields.contains(h,p)&&p.invulnerable<=0&&(a||p.progress.aegisTime<=0))return this.finish(g,'failed','A warning caught you. Preparation is preserved; try again.');
+        for(const h of g.combat.hazards.active)if(h.age+dt>=h.delay&&h.age<h.delay+h.duration&&N.Fields.contains(h,p)&&p.invulnerable<=0&&(a||p.progress.aegisTime<=0)){
+          if(s?.kind==='war'){if(h.damage===0)N.AscensionWar.hit(g);}
+          else return this.finish(g,'failed','A warning caught you. Preparation is preserved; try again.');
+        }
       }
-      g.combat.update(dt,!!a);
+      g.combat.update(dt,!!a&&s?.kind!=='war');
+      if(s?.kind==='war'){
+        if(a.integrity<=0)return this.finish(g,'failed','Legion overwhelmed your defenses. Preparation preserved.');
+        N.AscensionWar.advance(g,a);
+      }
       if(a&&s&&a.progress>=s.count)return this.nextStage(g,t,c);
       if(!a)return this.finish(g,'failed','Trial state missing. Retry the ordeal.');
     },
     draw(g,c){
       const a=g.player.ascension.pendingTrial?.arena,s=this.stage(g),trial=this.current(g);if(!a||!s)return;
       c.save();c.lineWidth=3;c.strokeStyle='#d8bd83';c.setLineDash([9,7]);c.beginPath();c.arc(a.x,a.y,N.AscensionGuardian.arenaRadius(trial,s,a),0,TAU);c.stroke();c.setLineDash([]);
+      if(s.kind==='war'){c.restore();return;}
       if(s.kind==='echo'){N.AscensionGuardian.draw(g,c,trial,s,a);c.restore();return;}
       const core=s.kind==='guard'?this.guardTarget(g):this.target(g);
       const color=s.kind==='guard'?'#a5e1ff':s.kind==='seal'?'#e6c98a':'#d8abef';c.strokeStyle=color;c.fillStyle=color+'22';c.beginPath();c.arc(core.x,core.y,core.radius,0,TAU);c.fill();c.stroke();

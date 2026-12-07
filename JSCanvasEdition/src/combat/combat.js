@@ -221,7 +221,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
           if(this[id])this[id](casts);else this.directedSpell(id,casts);this.spellTimers[id]+=casts*interval;
         }
       }
-      if(p.evolved('orbit')&&!N.WaveCycle.preparing(this.game)){
+      if(p.evolved('orbit')&&(!N.WaveCycle.preparing(this.game)||N.AscensionWar.active(this.game))){
         this.spellTimers.halo-=dt;
         if(sealed)this.spellTimers.halo=Math.max(0,this.spellTimers.halo);
         else if(this.spellTimers.halo<=0){const interval=N.haloInterval(p),casts=Math.max(1,Math.floor(-this.spellTimers.halo/interval)+1);if(this.cinderHalo(casts))this.spellTimers.halo+=casts*interval;else this.spellTimers.halo=0;}

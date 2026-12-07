@@ -83,6 +83,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     }
     hurt(amount){
       if(this.invulnerable>0||this.game.state!=='playing')return;
+      if(amount>0&&N.AscensionWar.hit(this.game))return;
       let damage=amount*N.AscensionPower.profile(this).taken/(1+this.armor);
       let warded=0;const q=this.progress;
       if(q.aegisTime>0&&q.aegis>0){warded=Math.min(q.aegis,damage);q.aegis-=warded;damage-=warded;if(q.aegis===0)q.aegisTime=0;}
@@ -207,8 +208,8 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       if(this.trait==='armored'&&!crit&&source!=='lance')damage*=.82;
       damage=N.FinalGuardian.absorb(this.game,this,damage);if(damage<=0)return;
       this.lastHit=2;
-      const dealt=Math.min(this.hp,damage);this.game.stats.damage+=dealt;
-      this.game.stats.weapons[source]=(this.game.stats.weapons[source]||0)+dealt;
+      const dealt=Math.min(this.hp,damage);if(!this.trialEnemy){this.game.stats.damage+=dealt;
+      this.game.stats.weapons[source]=(this.game.stats.weapons[source]||0)+dealt;}
       this.hp-=damage;this.flash=.1;this.hitSquash=.12;N.HostileVisuals.noteHit(this,crit,vx,vy);this.knockX+=vx*(this.boss?12:85);this.knockY+=vy*(this.boss?12:85);
       if(this.boss){this.knockX=N.clamp(this.knockX,-45,45);this.knockY=N.clamp(this.knockY,-45,45);}
       const g=this.game;
@@ -218,7 +219,8 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       if(crit)g.combat.effect('impact',this.x,this.y-14,0,0,26,'#f1d5a1',.2);
       if(crit){g.shake=Math.max(g.shake,3);if(g.impactCooldown<=0){g.hitStop=.025;g.impactCooldown=.16;}}
       if(this.hp>0){if(source==='bolt'&&crit&&g.player.progress.talents.kindling)N.applyBurn(this,2,g.player.damage*(.04+.025*g.player.progress.talents.kindling),'bolt');return;}
-      this.alive=false;N.AscensionPower.defeated(g,this);g.player.kills++;g.waveKills++;
+      this.alive=false;if(this.trialEnemy){g.combat.remains(this);g.combat.sound(this.boss?'victory':'death',this.x);return;}
+      N.AscensionPower.defeated(g,this);g.player.kills++;g.waveKills++;
       const talents=g.player.progress.talents;
       if(talents.scavenger&&g.player.kills%10===0)g.earnGold(talents.scavenger);
       if(talents.bloodledger&&g.player.kills%20===0)g.player.heal(2*talents.bloodledger);
@@ -254,6 +256,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       c.restore();
       N.Appearance.enemyFront(c,this,appearance);N.EnemyMotion.accents(c,this);N.FinalGuardian.draw(this.game,this,c);N.Warfare.drawDodge(c,this);
       if(this.castTimer>0){c.globalCompositeOperation='lighter';c.strokeStyle='#d3b3d288';c.beginPath();c.arc(this.x,this.y-35*s,12+this.castTimer*30,0,Math.PI*2);c.stroke();c.globalCompositeOperation='source-over';}
+      if(this.trialEnemy&&this.boss){c.fillStyle='#101617';c.fillRect(this.x-46,this.y-112*this.scale,92,6);c.fillStyle='#d4ab6b';c.fillRect(this.x-46,this.y-112*this.scale,92*Math.max(0,this.hp/this.maxHp),6);}
       if(this.hp<this.maxHp&&!this.boss&&(this.game.enemies.length<=100||N.dist2(this,this.game.player)<240**2)){
         c.fillStyle='#101617';c.fillRect(this.x-15,this.y-75*s,30,3);c.fillStyle=this.elite?'#d7b579':'#b8a293';c.fillRect(this.x-15,this.y-75*s,30*Math.max(0,this.hp/this.maxHp),3);
       }
