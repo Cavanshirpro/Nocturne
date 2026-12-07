@@ -191,6 +191,8 @@ test('orbit hit cooldown bounds damage; evolved wisps add burn damage',()=>{
   const e=new N.Enemy(g,'gargoyle',86,0,1);g.enemies=[e];g.hash.insert(e);g.time=0;
   g.combat.updateWisps();const hp=e.hp;g.combat.updateWisps();assert.equal(e.hp,hp);assert.equal(e.burn,2);
   e.update(.41);assert.ok(e.hp<hp);assert.ok(g.stats.weapons.orbit>0);
+  // Move the target out of the widened contact band before testing stale-entry cleanup.
+  e.x=1000;g.hash.clear();g.hash.insert(e);
   g.time=3;g.combat.mapClock=0;g.combat.cooldown=20;g.combat.update(.01);assert.equal(g.combat.wispHits.size,0);
 });
 test('piercing orbs hit front-to-back once per enemy across frames',()=>{
