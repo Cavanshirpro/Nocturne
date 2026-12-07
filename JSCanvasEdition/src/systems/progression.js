@@ -13,10 +13,10 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     orbit:{name:'Moon Wisps',icon:'☽',color:'#e8ba93',unlock:1,evolution:'Cinder Halo',relic:'cinder',text:'Wisps damage and slow nearby foes, lash distinct targets at medium range, and intercept one incoming projectile per ward cooldown. Ranks improve damage, coverage and recovery.',evolved:'Retains lunar strikes and projectile ward, adds contact ignition and independent long-range ember volleys. Ember volleys distribute their damage over up to six targets and ignite for 3s.'},
     lightning:{name:'Chain Lightning',icon:'ϟ',color:'#b6e4ec',unlock:1,evolution:'Thunder Crown',relic:'conductor',text:'Starts within 390 + 18 per additional rank units, chains 170 + 10 per additional rank units to 2 + rank enemies.',evolved:'Two more jumps, 210-unit chains and a short stun.'},
     nova:{name:'Frost Nova',icon:'❄',color:'#b6d6ef',unlock:1,evolution:'Absolute Winter',relic:'permafrost',text:'Slowing pulse within 100 + 17 per rank units.',evolved:'Normal enemies freeze for 0.5s; Wardens resist the freeze.'},
-    meteor:{name:'Ember Meteor',icon:'☄',color:'#f0ac7e',unlock:4,evolution:'Solar Ruin',relic:'sunstone',text:'Marks a foe within 370 units. After 0.65s, a meteor strikes a 65 + 7 per rank area.',evolved:'The impact ignites survivors for 3s and leaves a second shockwave.'},
+    meteor:{name:'Ember Meteor',icon:'☄',color:'#f0ac7e',unlock:4,evolution:'Solar Ruin',relic:'sunstone',text:'Marks a foe within 370 + 12 per additional rank units. After 0.65s, a meteor strikes a 65 + 7 per rank area. Survivors suffer Cinder Fracture: +8% damage taken for 2.5s.',evolved:'The impact ignites survivors for 3s and leaves a second shockwave.'},
     lance:{name:'Soul Lance',icon:'⟡',color:'#d9bcf2',unlock:7,evolution:'Requiem',relic:'soulchain',text:'A 410-unit piercing beam hits up to 2 + rank foes in a straight line.',evolved:'Hits expose enemies for 2s: they take 12% more damage.'},
     thorn:{name:'Thorn Sigil',icon:'❦',color:'#a8d4a2',unlock:10,evolution:'Briar Court',relic:'thornheart',text:'Leaves a fixed 3.2s bramble circle behind your movement. Ticks every 0.65s and slows foes.',evolved:'The first pulse briefly roots normal enemies. Circle radius grows by 15 units.'},
-    rapid:{name:'Rapid Fire',icon:'⋙',color:'#edc9b0',unlock:3,evolution:'Silver Tempest',relic:'quicksilver',text:'Fast, low-damage white needles. Multicast and haste scale every volley.',evolved:'Needles pierce two more enemies and travel faster.'},
+    rapid:{name:'Rapid Fire',icon:'⋙',color:'#edc9b0',unlock:3,evolution:'Silver Tempest',relic:'quicksilver',text:'Fast, low-damage needles. Multicast and haste scale every volley. Sustained hits build Focus Lock: four spaced hits grant +15% Rapid Fire damage against that target for 1.5s.',evolved:'Needles pierce two more enemies and travel faster. Focus Lock lasts 2s.'},
     cannon:{name:'Heavy Cannon',icon:'✹',color:'#efc38d',unlock:6,evolution:'Gravebreaker',relic:'ironstar',text:'Slow, powerful orbs pierce several enemies and knock them back.',evolved:'Heavy orbs explode on each impact in a 65-unit area.'},
     burst:{name:'Burst Heavy',icon:'⋔',color:'#efb5aa',unlock:9,evolution:'Crimson Fan',relic:'bloodruby',text:'A close-range cone of heavy shards. Every rank adds another shard.',evolved:'Shards pierce one additional foe and apply exposure.'},
     glacier:{name:'Glacial Seed',icon:'❅',color:'#b5e5f2',unlock:12,evolution:'Winter Star',relic:'iceheart',text:'A frost orb detonates on contact, damaging and slowing a circular area.',evolved:'Its blast freezes ordinary foes for 0.6 seconds; bosses resist.'},
@@ -66,10 +66,22 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     if(aegisKeys.some(k=>q[k]!==undefined)&&(!aegisKeys.every(k=>Number.isFinite(q[k])&&q[k]>=0)||q.aegis>q.aegisMax||q.aegisTime>2.5||q.aegisRemaining>8||q.aegisTime===0&&q.aegis>0))return false;
     return Number.isFinite(q.shield)&&q.shield>=0&&q.shield<=35&&['xpCarry','goldCarry'].every(k=>Number.isFinite(q[k])&&q[k]>=0&&q[k]<1);
   };
+  // Bounded target-local effects; a simultaneous multicast cannot instantly build a lock.
+  N.RAPID_FOCUS=Object.freeze({hits:4,spacing:.12,window:1.2,duration:1.5,evolvedDuration:2,bonus:.15});
+  N.CINDER_FRACTURE=Object.freeze({duration:2.5,bonus:.08});
+  N.rapidFocusHit=(p,e)=>{
+    if(!p.weapons.rapid||!e.alive||e.focusLock>0||e.focusGate>0)return;
+    const f=N.RAPID_FOCUS;e.focusStacks=Math.min(f.hits,(e.focusStacks||0)+1);e.focusGate=f.spacing;e.focusWindow=f.window;
+    if(e.focusStacks===f.hits){e.focusLock=p.evolved('rapid')?f.evolvedDuration:f.duration;e.focusStacks=e.focusWindow=0;}
+  };
+  N.tickSpellMarks=(e,dt)=>{
+    for(const key of ['focusGate','focusWindow','focusLock','cinderFracture'])e[key]=Math.max(0,(e[key]||0)-dt);
+    if(e.focusWindow===0)e.focusStacks=0;
+  };
   N.outgoingMultiplier=(p,e,source)=>{
     const q=p.progress;
     return N.AscensionPower.outgoing(p,e,source)*(q.activeOath==='ember'?1.1:1)*(q.demonTime>0?(q.demonPower??1.8):1)*(1+(q.mastery[source]||0)*.06)*(e.level>=p.level?1+q.talents.focus*.03:1)*
-      (e.slow>0||e.frozen>0?1+q.talents.frostbite*.05:1)*(e.exposed>0?1.12:1);
+      (e.slow>0||e.frozen>0?1+q.talents.frostbite*.05:1)*(e.exposed>0?1.12:1)*(e.cinderFracture>0?1+N.CINDER_FRACTURE.bonus:1)*(source==='rapid'&&e.focusLock>0&&p.weapons.rapid?1+N.RAPID_FOCUS.bonus:1);
   };
   N.applyBurn=(e,seconds,damage,source)=>{e.burn=Math.max(e.burn,seconds);if(damage>=e.burnDamage||e.burnTick<=0){e.burnDamage=damage;e.burnSource=source;}e.burnTick=Math.max(.1,e.burnTick);};
 })();

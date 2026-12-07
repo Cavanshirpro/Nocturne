@@ -18,7 +18,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
   class Projectile {
     constructor(){this.trailX=new Float32Array(5);this.trailY=new Float32Array(5);this.hitIds=new Set();}
     reset(x,y,vx,vy,damage,crit,pierce=0,evolved=false){
-      Object.assign(this,{x,y,vx,vy,damage,crit,life:2.6,radius:6,trailCount:0,pierce,evolved,source:'bolt',color:'#e9e2ff',blast:0,freeze:0,expose:0});
+      Object.assign(this,{x,y,vx,vy,damage,crit,life:2.6,radius:6,trailCount:0,pierce,evolved,source:'bolt',color:'#e9e2ff',blast:0,freeze:0,expose:0,visualId:0});
       this.trailX.fill(x);this.trailY.fill(y);this.hitIds.clear();
     }
   }
@@ -211,7 +211,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         for(const e of this.areaCandidates){
           if(!e.alive||e.spawnDelay>0||N.dist2(e,a)>(a.radius+e.radius)**2)continue;
           const roll=N.critRoll(p);e.hit(a.damage*a.weight*roll.multiplier,roll.crit,0,0,'meteor');
-          if(a.evolved&&e.alive)N.applyBurn(e,3,p.damage*.15*a.weight,'meteor');
+          if(e.alive){if(p.weapons.meteor)e.cinderFracture=N.CINDER_FRACTURE.duration;if(a.evolved)N.applyBurn(e,3,p.damage*.15*a.weight,'meteor');}
         }
         a.pulses++;this.sound('meteor',a.x);
         this.burst(a.x,a.y-6,second?8:18,second?'#f4dfaa':'#f1b283');

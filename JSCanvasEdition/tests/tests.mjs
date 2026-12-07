@@ -592,7 +592,7 @@ test('Solar Ruin processes both scheduled impacts even in one coarse update',()=
   const hp=e.hp;g.combat.updateAreas(.4);assert.equal(e.hp,hp);assert.equal(g.combat.areas.active.length,0);
 });
 test('Rapid Fire visual budget never removes logical projectiles or changes damage',()=>{
-  const g=create();g.reset();const p=g.player;p.critChance=0;g.camera.x=p.x;g.camera.y=p.y;
+  const g=create();g.reset();g.quality='high';const p=g.player;p.critChance=0;g.camera.x=p.x;g.camera.y=p.y;
   const spec={angle:0,count:24,span:.8,damage:1,speed:200,range:400,source:'rapid',color:'#ddd'};
   g.combat.launchVolley(spec);g.combat.launchVolley(spec);g.combat.launchVolley(spec);
   const before=g.combat.projectiles.active.length,power=g.combat.projectiles.active.reduce((n,b)=>n+b.damage,0);
@@ -601,6 +601,16 @@ test('Rapid Fire visual budget never removes logical projectiles or changes dama
   assert.equal(g.combat.projectiles.active.length,before);assert.equal(g.combat.projectiles.active.reduce((n,b)=>n+b.damage,0),power);
   const e=new N.Enemy(g,'gargoyle',100,0,1);e.hp=e.maxHp=1000;e.hit(10,false,0,0,'rapid');e.hit(20,false,0,0,'rapid');
   assert.equal(g.combat.numbers.active.filter(n=>n.rapidTarget===e.id).length,1);assert.equal(g.combat.numbers.active.find(n=>n.rapidTarget===e.id).text,'30');assert.equal(e.hp,970);
+});
+test('Focus Lock requires spaced hits and Cinder Fracture expires without affecting unowned spells',()=>{
+  const g=create();g.reset();const p=g.player;p.weapons.rapid=1;p.critChance=0;
+  const e=new N.Enemy(g,'gargoyle',100,0,1);e.hp=e.maxHp=1000;g.enemies=[e];g.nextId=1;g.hash.insert(e);
+  e.hit(10,false,0,0,'rapid');for(let i=0;i<10;i++)e.hit(10,false,0,0,'rapid');assert.equal(e.focusStacks,1);
+  for(let i=0;i<3;i++){N.tickSpellMarks(e,.13);e.hit(10,false,0,0,'rapid');}assert.equal(e.focusLock,1.5);
+  const locked=e.hp;e.hit(10,false,0,0,'rapid');assert.ok(Math.abs(locked-e.hp-11.5)<1e-8);
+  p.weapons.meteor=1;g.combat.meteor();g.combat.updateAreas(.65);assert.equal(e.cinderFracture,2.5);
+  const world=N.captureWorld(g);assert.ok(N.validWorld(world));N.restoreWorld(g,world);const restored=g.enemies[0];assert.equal(restored.cinderFracture,2.5);assert.equal(restored.focusLock,1.5);
+  N.tickSpellMarks(restored,3);assert.equal(restored.focusLock,0);assert.equal(restored.cinderFracture,0);p.weapons.rapid=0;restored.hit(1,false,0,0,'rapid');assert.equal(restored.focusStacks,0);
 });
 test('Soul Lance hits foes in its line and leaves off-axis foes untouched',()=>{
   const g=create();g.reset();g.player.weapons.lance=4;g.player.relics.soulchain=true;g.player.critChance=0;
