@@ -6,7 +6,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
   function phases(n){
     const hold=1.1+Math.min(1.1,n*.07),charge=.4+Math.min(.35,n*.025);
     const list=[phase('seal','Seal Conquest',24+n,2+Math.floor(n/6),{hold}),phase('ritual','Arcane Precision',30+n,2,{charge,spells:['slash','frostfall']})];
-    if(n>=1)list.push(phase('guard','Aegis Resonance',21+10*Math.floor((n-3)/4),1+Math.floor((n-3)/4)));
+    list.push(phase('guard','Aegis Resonance',31+10*Math.floor((n-1)/4),2+Math.floor((n-1)/4)));
     // Static upper bound keeps interrupted saves readable; live goal is snapshotted per attempt.
     list.push(phase('echo','Guardian Echo',1200,64,{charge,spells:n===1?['slash','frostfall']:['slash','frostfall','soulstorm'],benchmark:true}));
     if(n>=8)list.push(phase('seal','Fractured Dominion',30+n,3+Math.floor(n/8),{hold:hold+.3}));
@@ -47,11 +47,12 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
     },
     requiredSpell(g){const a=g.player.ascension.pendingTrial?.arena,s=this.stage(g);return s?.spells?.[a.progress%s.spells.length];},
     pulseAt(a){return (a.firstPulse||4)+a.progress*10;},
+    guardTarget(g){const a=g.player.ascension.pendingTrial.arena,angle=a.index*.85+a.progress*2.4;return {x:a.x+Math.cos(angle)*155,y:a.y+Math.sin(angle)*155,radius:80};},
     instruction(g){
       const t=g.player.ascension.pendingTrial,a=t?.arena,s=this.stage(g);
       if(!a||!s)return '';
       if(s.kind==='seal')return 'Hold the marked seal · '+a.progress+'/'+s.count+' · '+a.hold.toFixed(1)+'/'+s.hold.toFixed(1)+'s';
-      if(s.kind==='guard')return 'Stay inside the central circle · Aegis (E) in final 1.2s · '+a.progress+'/'+s.count+' · pulse '+Math.max(0,this.pulseAt(a)-a.time).toFixed(1)+'s';
+      if(s.kind==='guard')return 'Reach the marked moving ward · Aegis (E) in final 1.2s · '+a.progress+'/'+s.count+' · pulse '+Math.max(0,this.pulseAt(a)-a.time).toFixed(1)+'s';
       const boss=s.kind==='echo'?N.AscensionGuardian.state(this.current(g),s,a):null;
       return (s.benchmark?'5× CRUCIBLE · '+(a.progress*boss.volleys)+'/'+t.benchmark.requiredAttacks+' attack budget · ':'')+(boss?(boss.counterReady?'EXPOSED '+boss.until.toFixed(1)+'s':boss.open?'COUNTER SPENT '+boss.until.toFixed(1)+'s':'SHIELDED · '+boss.label+' · '+boss.until.toFixed(1)+'s')+' · ':'')+N.SPECIALS[this.requiredSpell(g)].name+' · charge '+Math.ceil(s.charge*100)+'% · aim at core · '+a.progress+'/'+s.count;
     },
@@ -75,8 +76,8 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
     shield(g){
       const a=g.player.ascension.pendingTrial?.arena,s=this.stage(g),p=g.player;
       if(!a||s?.kind!=='guard'||a.progress>=s.count)return false;
-      const left=this.pulseAt(a)-a.time;
-      if(left>0&&left<=1.2&&Math.hypot(p.x-a.x,p.y-a.y)<=112){a.armed=true;return true;}return false;
+      const left=this.pulseAt(a)-a.time,ward=this.guardTarget(g);
+      if(left>0&&left<=1.2&&Math.hypot(p.x-ward.x,p.y-ward.y)<=ward.radius){a.armed=true;return true;}return false;
     },
     meets(g,t,c){return !!t.benchmark&&t.arena?.index===c.stages.length;},
     finish(g,outcome,reason){
@@ -94,10 +95,11 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
     },
     warnings(g,t,c){
       const p=g.player,n=N.ASCENSION_BY_ID[c.tierId].order,sequence=Math.floor(t.elapsed/c.warningEvery);
-      if(n>=4&&sequence%3===2)g.combat.hazard(p.x,p.y,135+n*2,c.warningDelay,0,.18,{kind:'ring',inner:65,angle:Math.atan2(p.lastY,p.lastX),gap:1.2});
+      if(sequence%3===2)g.combat.hazard(p.x,p.y,135+n*2,c.warningDelay,0,.18,{kind:'ring',inner:65,angle:Math.atan2(p.lastY,p.lastX),gap:1.2});
       else{
         g.combat.hazard(p.x,p.y,c.radius,c.warningDelay,0,.18);
-        if(n>=3&&sequence%3===1){const a=Math.atan2(p.lastY,p.lastX)+Math.PI/2,d=c.radius*1.7;for(const side of [-1,1])g.combat.hazard(p.x+Math.cos(a)*d*side,p.y+Math.sin(a)*d*side,c.radius,c.warningDelay,0,.18,{kind:'seal'});}
+        if(sequence%3===0)g.combat.hazard(p.x+p.lastX*105,p.y+p.lastY*105,c.radius*.85,c.warningDelay+.45,0,.2);
+        if(sequence%3===1){const a=Math.atan2(p.lastY,p.lastX)+Math.PI/2,d=c.radius*1.7;for(const side of [-1,1])g.combat.hazard(p.x+Math.cos(a)*d*side,p.y+Math.sin(a)*d*side,c.radius,c.warningDelay,0,.18,{kind:'seal'});}
       }
     },
     update(g,dt){
@@ -114,8 +116,8 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
           if(a.hold>=s.hold){a.progress++;a.hold=0;g.ui.toast('Seal captured '+a.progress+'/'+s.count);}
         }
         if(s.kind==='guard'&&a.progress<s.count&&a.time>=this.pulseAt(a)){
-          if(!a.armed||p.progress.aegisTime<=0||Math.hypot(p.x-a.x,p.y-a.y)>112)return this.finish(g,'failed','Aegis pulse was not blocked in the central circle.');
-          a.progress++;a.armed=false;g.combat.effect('ring',a.x,a.y,0,0,112,'#a5e1ff',.5);
+          const ward=this.guardTarget(g);if(!a.armed||p.progress.aegisTime<=0||Math.hypot(p.x-ward.x,p.y-ward.y)>ward.radius)return this.finish(g,'failed','Aegis pulse was not blocked at the marked ward.');
+          a.progress++;a.armed=false;g.combat.effect('ring',ward.x,ward.y,0,0,ward.radius,'#a5e1ff',.5);
         }
       }
       if(!a||s?.kind!=='guard'){
@@ -131,7 +133,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
       const a=g.player.ascension.pendingTrial?.arena,s=this.stage(g),trial=this.current(g);if(!a||!s)return;
       c.save();c.lineWidth=3;c.strokeStyle='#d8bd83';c.setLineDash([9,7]);c.beginPath();c.arc(a.x,a.y,N.AscensionGuardian.arenaRadius(trial,s,a),0,TAU);c.stroke();c.setLineDash([]);
       if(s.kind==='echo'){N.AscensionGuardian.draw(g,c,trial,s,a);c.restore();return;}
-      const core=s.kind==='guard'?{x:a.x,y:a.y,radius:112}:this.target(g);
+      const core=s.kind==='guard'?this.guardTarget(g):this.target(g);
       const color=s.kind==='guard'?'#a5e1ff':s.kind==='seal'?'#e6c98a':'#d8abef';c.strokeStyle=color;c.fillStyle=color+'22';c.beginPath();c.arc(core.x,core.y,core.radius,0,TAU);c.fill();c.stroke();
       if(s.kind==='guard'){const left=this.pulseAt(a)-a.time;c.strokeStyle=left<=1.2?'#ffcc91':'#a5e1ff';c.lineWidth=5;c.beginPath();c.arc(core.x,core.y,core.radius+12,-Math.PI/2,-Math.PI/2+TAU*Math.max(0,Math.min(1,1-left/10)));c.stroke();}
       else {c.beginPath();c.moveTo(core.x,core.y-20);c.lineTo(core.x+16,core.y);c.lineTo(core.x,core.y+20);c.lineTo(core.x-16,core.y);c.closePath();c.stroke();if(s.kind==='seal'){c.lineWidth=5;c.beginPath();c.arc(core.x,core.y,core.radius+8,-Math.PI/2,-Math.PI/2+TAU*Math.min(1,a.hold/s.hold));c.stroke();}}
