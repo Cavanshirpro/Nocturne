@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {createHarness} from './helpers.mjs';
 function setup(rank=1){
   const h=createHarness(),g=h.create();g.reset('moon');g.player.weapons.orbit=rank;
-  g.player.critChance=0;g.combat.cooldown=99;
+  g.player.critChance=0;g.player.invulnerable=0;g.combat.cooldown=99;
   return {...h,g};
 }
 function foe(N,g,x,y=0){
