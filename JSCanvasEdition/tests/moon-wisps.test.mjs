@@ -129,3 +129,35 @@ test('empty focus release is free, silence cancels and reduced motion keeps targ
  const e=foe(N,g,220);g.reducedMotion=true;g.shake=0;assert.ok(a.begin());a.update(1.2);assert.equal(a.focusTarget,e);assert.equal(g.shake,0);
  p.progress.silenceTime=1;assert.equal(a.release(),false);assert.equal(g.combat.focusShots.active.length,0);
 });
+
+test('Waxing chains only to nearby non-primary enemies and Full Moon splashes',()=>{
+ for(const [time,kind] of [[12,'phaseChain'],[24,'phaseFull']]){
+  const {N,g}=setup(8);g.time=time;const primary=foe(N,g,200),secondary=foe(N,g,310),near=foe(N,g,285);
+  // Fill the four primary slots with nearer enemies so the outer target is a true secondary.
+  foe(N,g,195);foe(N,g,190);foe(N,g,185);
+  assert.ok(g.combat.wispStrike());assert.ok(primary.hp<primary.maxHp);
+  assert.ok(near.hp<near.maxHp);assert.ok(g.combat.effects.active.some(e=>e.kind===kind));g.draw();
+ }
+});
+test('Waning ward reaches further and slows more than baseline',()=>{
+ const {N,g}=setup(8);g.time=36;const p=g.player,e=foe(N,g,N.wispWardRadius(8)*1.15);
+ assert.ok(g.combat.wispWard({x:0,y:-12,damage:1},-50,-12));assert.ok(e.hp<e.maxHp);
+ assert.ok(e.slow>=1.8);assert.ok(e.knockX>100);
+});
+test('Cinder Brand explodes on three spaced applications, spreads and survives legacy snapshots',()=>{
+ const {N,g}=setup(4);g.player.relics.cinder=true;const e=foe(N,g,210),near=foe(N,g,260);
+ assert.equal(g.combat.cinderBrand(e),false);assert.equal(e.cinderBrand,1);
+ assert.equal(g.combat.cinderBrand(e),false);assert.equal(e.cinderBrand,1);
+ N.tickSpellMarks(e,.3);g.combat.cinderBrand(e);assert.equal(e.cinderBrand,2);
+ const world=N.captureWorld(g);assert.ok(N.validWorld(world));world.enemies[0].cinderBrand=4;assert.equal(N.validWorld(world),false);
+ N.tickSpellMarks(e,.3);assert.ok(g.combat.cinderBrand(e));assert.equal(e.cinderBrand,0);assert.ok(near.hp<near.maxHp&&near.burn>0);
+ assert.ok(g.combat.effects.active.some(e=>e.kind==='cinderNova'));g.draw();
+});
+test('Cinder Focus full charge detonates and retains its launch phase across saves',()=>{
+ const {N,g,create}=setup(8);g.player.relics.cinder=true;g.time=24;const e=foe(N,g,220),near=foe(N,g,275);
+ g.abilities.select('lunarFocus');assert.ok(g.abilities.begin());g.abilities.update(1.2);assert.ok(g.abilities.release());
+ assert.ok(g.combat.focusShots.active.every(b=>b.phase==='full'&&b.charged));g.checkpoint('wave');
+ const restored=create();assert.ok(restored.continueRun());assert.ok(restored.combat.focusShots.active.every(b=>b.phase==='full'));
+ g.time=36;for(let i=0;i<100;i++)g.combat.updateFocusShots(1/60);
+ assert.ok(e.hp<e.maxHp&&near.hp<near.maxHp);assert.ok(g.combat.effects.active.some(e=>e.kind==='cinderNova'));assert.ok(g.combat.effects.active.some(e=>e.kind==='phaseFull'));g.draw();
+});

@@ -205,3 +205,6 @@ input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #dfc4
 
 /* Moon Wisps: lavender strike recovery, cyan ward recovery. */
 .lunar-belt .lunar-meters{position:absolute;left:3px;right:3px;bottom:2px;display:grid;gap:2px;pointer-events:none}.lunar-meters b{height:2px;background:#77708055;display:block}.lunar-meters b:first-child{background:linear-gradient(to right,#c9b8f5 var(--lunar-strike,0%),#77708055 0)}.lunar-meters b:last-child{background:linear-gradient(to right,#a8e5e9 var(--lunar-ward,0%),#77708055 0)}#spell-belt[data-lunar-strike=sealed] .lunar-meters b:first-child,#spell-belt[data-lunar-ward=sealed] .lunar-meters b:last-child{opacity:.25}
+
+/* Distinct lunar phase identity is readable without tooltips or motion. */
+.lunar-phase-label{flex-basis:100%;font:9px/1.5 Arial;color:var(--phase-color);letter-spacing:.55px;white-space:normal}.lunar-phase-grid article{border-top:2px solid var(--phase-color)}.lunar-phase-grid article>span{color:var(--phase-color)}.lunar-phase-grid .current-phase{background:#a997da18;outline:1px solid var(--phase-color)}
