@@ -330,7 +330,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     }
     enemyEffect(kind,x,y,radius,duration,options={}){
       const pool=this.hostileFX;let e=pool.acquire();if(!e&&kind!=='shotImpact'){const i=pool.active.findIndex(f=>f.kind==='shotImpact');if(i>=0){pool.release(i);e=pool.acquire();}}
-      if(e)Object.assign(e,{kind,x,y,radius,life:duration,total:duration,style:'hostile',angle:0,sweep:0,x2:undefined,y2:undefined,inner:0,gap:0,...options});return e;
+      if(e)Object.assign(e,{kind,x,y,radius,life:duration,total:duration,style:'hostile',vfx:'curse',fieldKind:'circle',meteor:false,activeFor:0,angle:0,sweep:0,x2:undefined,y2:undefined,inner:0,gap:0,...options});return e;
     }
     enemyShot(x,y,tx,ty,speed,damage,owner=null,module='hostile',remote=false){
       const b=this.hostile.acquire();if(!b)return false;
@@ -427,6 +427,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         }
         if(consumed||b.life<=0)this.projectiles.release(i);
       }
+      for(let i=this.hostileFX.active.length-1;i>=0;i--){const e=this.hostileFX.active[i];e.life-=dt;if(e.life<=0)this.hostileFX.release(i);}
       for(let i=this.hostile.active.length-1;i>=0;i--){
         const b=this.hostile.active[i],ox=b.x,oy=b.y;b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;
         if(N.segmentDistance2(ox,oy,b.x,b.y,p.x,p.y-12)<(p.radius+b.radius)**2){if(suppressAuto||!this.wispWard(b,ox,oy)){p.hurt(b.damage);this.enemyEffect('shotImpact',p.x,p.y-12,18,.26,{style:b.vfx,angle:Math.atan2(b.vy,b.vx)});}this.hostile.release(i);}
@@ -435,7 +436,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       }
       for(let i=this.hazards.active.length-1;i>=0;i--){
         const h=this.hazards.active[i],oldAge=h.age;h.age+=dt;
-        if(oldAge<h.delay&&h.age>=h.delay||oldAge===0&&h.delay===0)this.enemyEffect('fieldImpact',h.x,h.y,h.radius,Math.max(.35,Math.min(.65,h.duration+.2)),{fieldKind:h.kind,vfx:h.vfx,meteor:h.meteor,inner:h.inner,angle:h.angle,gap:h.gap});
+        if(oldAge<h.delay&&h.age>=h.delay||oldAge===0&&h.delay===0){const effect=this.enemyEffect('fieldImpact',h.x,h.y,h.radius,Math.max(.35,Math.min(.65,h.duration+.2)),{fieldKind:h.kind,vfx:h.vfx,meteor:h.meteor,inner:h.inner,angle:h.angle,gap:h.gap,activeFor:h.duration});if(effect){effect.life-=Math.max(0,h.age-h.delay);if(effect.life<=0)this.hostileFX.release(this.hostileFX.active.indexOf(effect));}}
         const d=Math.hypot(p.x-h.x,p.y-h.y),angle=Math.atan2(p.y-h.y,p.x-h.x),delta=Math.abs(Math.atan2(Math.sin(angle-(h.angle||0)),Math.cos(angle-(h.angle||0))));
         const inside=d<h.radius+p.radius&&(h.kind!=='ring'||d+p.radius>h.inner&&delta>h.gap/2);
         if(h.age>=h.delay&&inside){if(h.damage>0)p.hurt(h.damage);if(h.silence>0)N.Warfare.silence(this.game,h.silence);}
@@ -448,7 +449,6 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       }
       for(let i=this.numbers.active.length-1;i>=0;i--){const n=this.numbers.active[i];n.life-=dt;n.y-=dt*27;if(n.life<=0)this.numbers.release(i);}
       for(let i=this.effects.active.length-1;i>=0;i--){const e=this.effects.active[i];e.life-=dt;if(e.life<=0)this.effects.release(i);}
-      for(let i=this.hostileFX.active.length-1;i>=0;i--){const e=this.hostileFX.active[i];e.life-=dt;if(e.life<=0)this.hostileFX.release(i);}
       for(let i=this.remnants.active.length-1;i>=0;i--){const r=this.remnants.active[i];r.life-=dt;r.x+=r.vx*dt;r.y+=r.vy*dt;if(r.life<=0)this.remnants.release(i);}
     }
     drawGround(c){

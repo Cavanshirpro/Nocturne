@@ -48,3 +48,17 @@ test('hazard impact is emitted once at the real activation boundary and never ch
  g.combat.update(.11);assert.equal(g.combat.hostileFX.active.filter(e=>e.kind==='fieldImpact').length,1);assert.equal(h.radius,60);
  g.combat.update(.05);assert.equal(g.combat.hostileFX.active.filter(e=>e.kind==='fieldImpact').length,1);
 });
+
+test('hostile impact timing is robust to a coarse frame and legacy hazard metadata',()=>{
+ const {N,create}=createHarness(),g=create();g.reset();g.combat.cooldown=99;
+ g.combat.hazard(300,0,60,1,10,.3,{vfx:'reaper'});const w=N.captureWorld(g);
+ assert.ok(N.validWorld(w));delete w.hazards[0].vfx;assert.ok(N.validWorld(w));
+ g.combat.clear();N.restoreWorld(g,w);assert.equal(g.combat.hazards.active[0].vfx,'curse');
+ g.combat.update(1.01);const fx=g.combat.hostileFX.active.find(e=>e.kind==='fieldImpact');assert.ok(fx&&fx.life>.3);
+ g.combat.update(.5);assert.equal(g.combat.hostileFX.active.length,0);
+});
+test('rebase moves hostile beam endpoints, not angular data',()=>{
+ const {create}=createHarness(),g=create();g.reset();g.player.x=1000001;g.player.y=1000002;
+ const fx=g.combat.enemyEffect('enemyLance',1000010,1000020,12,.4,{x2:1000300,y2:1000400,angle:.5});
+ g.rebaseWorld();assert.equal(fx.x,9);assert.equal(fx.y,18);assert.equal(fx.x2,299);assert.equal(fx.y2,398);assert.equal(fx.angle,.5);
+});

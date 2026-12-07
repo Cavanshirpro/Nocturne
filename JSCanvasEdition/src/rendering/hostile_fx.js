@@ -90,8 +90,9 @@ function falling(c,h,g){
  c.strokeStyle=d.core;c.lineWidth=1.5;c.beginPath();c.moveTo(x-r*.6,y-r*.55);c.lineTo(x,y);c.lineTo(x+r*.6,y-r*.4);c.moveTo(x,y);c.lineTo(x-r*.15,y+r*.7);c.stroke();c.restore();
 }
 function fieldImpact(c,e,g){
- const t=clamp(1-e.life/e.total),d=fieldStyle(e),r=e.radius,still=g.reducedMotion;
- c.save();c.globalCompositeOperation='source-over';c.globalAlpha=(1-t)*.55;boundary(c,e,r);c.clip();
+ const t=clamp(1-e.life/e.total),d=fieldStyle(e),r=e.radius,still=g.reducedMotion,after=e.total-e.life>=e.activeFor;
+ c.save();c.globalCompositeOperation='source-over';c.globalAlpha=(1-t)*(after?.20:.55);boundary(c,e,r);c.clip();
+ if(after){c.strokeStyle='#9c786e';c.lineWidth=1.2;for(let i=0;i<(g.quality==='low'?3:6);i++){const a=i*TAU/(g.quality==='low'?3:6);c.beginPath();c.moveTo(e.x+Math.cos(a)*r*.18,e.y+Math.sin(a)*r*.18);c.lineTo(e.x+Math.cos(a+.12)*r*.48,e.y+Math.sin(a+.12)*r*.48);c.lineTo(e.x+Math.cos(a)*r*.72,e.y+Math.sin(a)*r*.72);c.stroke();}c.restore();return;}
  if(e.kind==='ring'||e.fieldKind==='ring'){const h={...e,kind:'ring'},a=(h.angle||0)+h.gap/2,b=(h.angle||0)+TAU-h.gap/2;c.strokeStyle=d.rim;c.lineWidth=3;arc(c,e.x,e.y,h.inner+(r-h.inner)*(still?.5:t),a,b);}
  else {c.strokeStyle=d.rim;c.lineWidth=2.5;arc(c,e.x,e.y,r*(still?.8:.2+.8*t));c.strokeStyle=d.core;c.lineWidth=1;arc(c,e.x,e.y,r*(still?.5:.12+.65*t));
  if(!still){c.beginPath();for(let i=0;i<(g.quality==='low'?4:8);i++){const q=i*TAU/(g.quality==='low'?4:8),k=r*(.25+.55*t);c.moveTo(e.x+Math.cos(q)*k,e.y+Math.sin(q)*k);c.lineTo(e.x+Math.cos(q+.03)*k*1.2,e.y+Math.sin(q+.03)*k*1.2);}c.stroke();}}
@@ -101,6 +102,8 @@ function slash(c,e,g){
  const t=clamp(1-e.life/e.total),a=e.angle-e.sweep/2,b=e.angle+e.sweep/2,r=e.radius,still=g.reducedMotion;
  c.save();c.globalCompositeOperation='source-over';c.globalAlpha=(1-t)*.85;
  const end=still?b:a+(b-a)*clamp(t*3+.25);
+ // Initial flash spans the full real attack angle; the moving crescent is cosmetic.
+ if(t<.25){c.fillStyle='#d65a6525';c.beginPath();c.moveTo(e.x,e.y);c.arc(e.x,e.y,r,a,b);c.closePath();c.fill();}
  c.fillStyle='#b3446235';c.beginPath();c.arc(e.x,e.y,r,a,end);c.arc(e.x,e.y,r*.72,end,a,true);c.closePath();c.fill();
  c.strokeStyle='#f3a4b2';c.lineWidth=5*(1-t)+1;arc(c,e.x,e.y,r,a,end);
  c.strokeStyle='#fff0cd';c.lineWidth=1.5;arc(c,e.x,e.y,r*.93,a,end);
@@ -124,7 +127,7 @@ function portal(c,e,g){
  c.restore();
 }
 function charge(c,e){
- const g=e.game,still=g.reducedMotion;if(e.type!=='hound'||e.terrified)return;
+ const g=e.game,still=g.reducedMotion;if(e.type!=='hound'||e.terrified||e.frozen>0)return;
  const angle=Math.atan2(e.chargeY,e.chargeX),r=e.radius,dist=(370+e.level*3)*.44;
  c.save();c.globalCompositeOperation='source-over';c.translate(e.x,e.y);c.rotate(angle);
  if(e.windup>0){const t=clamp(1-e.windup/.72);c.fillStyle='#ba604020';c.fillRect(0,-r,dist,r*2);c.strokeStyle='#edb08b';c.lineWidth=1.5;c.strokeRect(0,-r,dist,r*2);
@@ -151,7 +154,7 @@ function castWarning(c,g,e){
  c.restore();
 }
 function ordinaryCast(c,e){
- const g=e.game;if(!['cultist','wraith'].includes(e.type)||e.terrified||e.frozen>0||e.windup<=0)return;
+ const g=e.game;if(!['cultist','wraith'].includes(e.type)||e.terrified||e.frozen>0||e.windup<=0||N.dist2(e,g.player)>=600**2)return;
  const t=clamp(1-e.attackTimer/.65),o=N.Orbitals.origin(e,'hostile'),d=style(e.type),r=7+5*t;
  c.save();c.globalCompositeOperation='source-over';c.translate(o.x,o.y);c.strokeStyle=d.rim;c.lineWidth=1.5;arc(c,0,0,r,-Math.PI/2,-Math.PI/2+t*TAU);c.rotate(g.reducedMotion?0:t*1.4);shape(c,[[0,-r*.65],[r*.65,0],[0,r*.65],[-r*.65,0]],d.dark,d.core);c.restore();
 }
