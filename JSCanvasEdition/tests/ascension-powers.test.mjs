@@ -151,7 +151,7 @@ test('arena escape and missed Aegis pulse fail without rewards or permanent vita
   assert.equal(p.ascension.lastTrial.outcome,'failed');assert.equal(p.gold,gold);assert.equal(p.hp,hp);assert.equal(g.cycle.remaining,remaining);
   assert.ok(N.AscensionTrials.start(g));const A=N.AscensionTrials,t=p.ascension.pendingTrial;
   for(let i=0;i<2;i++){t.arena.progress=A.stage(g).count;t.warningClock=4;g.update(.01);}
-  assert.equal(A.stage(g).kind,'guard');assert.ok(g.abilities.shield());assert.equal(t.arena.armed,false);
+  assert.equal(A.stage(g).kind,'guard');assert.equal(g.abilities.shield(),false);assert.equal(p.progress.aegisRemaining,0);assert.equal(t.arena.armed,false);
   for(let i=0;i<60&&p.ascension.pendingTrial;i++)g.update(.1);
   assert.equal(p.ascension.lastTrial.outcome,'failed');assert.equal(p.gold,gold);assert.equal(p.ascension.currentTier,'d-minus');
 });
