@@ -13,7 +13,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
       if(order>=13&&N.SPECIALS[source])value*=1.25;
       return value;
     },
-    combat(g){return g.state==='playing'&&!N.WaveCycle.preparing(g)&&!g.player.ascension.pendingTrial;},
+    combat(g){return g.state==='playing'&&(N.AscensionWar.active(g)||!N.WaveCycle.preparing(g)&&!g.player.ascension.pendingTrial);},
     pulse(g,radius,weight,{expose=0,slow=0,freeze=0,ordinaryOnly=false}={}){
       const p=g.player;
       // One event on existing actions, no new projectiles, timers or area pools.

@@ -206,7 +206,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       if(!this.alive||this.spawnDelay>0)return;
       damage*=N.outgoingMultiplier(this.game.player,this,source);
       if(this.trait==='armored'&&!crit&&source!=='lance')damage*=.82;
-      damage=N.FinalGuardian.absorb(this.game,this,damage);if(damage<=0)return;
+      damage=N.FinalGuardian.absorb(this.game,this,damage);if(this.trialCommander)damage=N.AscensionWar.mitigate(this,damage);if(damage<=0)return;
       this.lastHit=2;
       const dealt=Math.min(this.hp,damage);if(!this.trialEnemy){this.game.stats.damage+=dealt;
       this.game.stats.weapons[source]=(this.game.stats.weapons[source]||0)+dealt;}
@@ -256,7 +256,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       c.restore();
       N.Appearance.enemyFront(c,this,appearance);N.EnemyMotion.accents(c,this);N.FinalGuardian.draw(this.game,this,c);N.Warfare.drawDodge(c,this);
       if(this.castTimer>0){c.globalCompositeOperation='lighter';c.strokeStyle='#d3b3d288';c.beginPath();c.arc(this.x,this.y-35*s,12+this.castTimer*30,0,Math.PI*2);c.stroke();c.globalCompositeOperation='source-over';}
-      if(this.trialEnemy&&this.boss){c.fillStyle='#101617';c.fillRect(this.x-46,this.y-112*this.scale,92,6);c.fillStyle='#d4ab6b';c.fillRect(this.x-46,this.y-112*this.scale,92*Math.max(0,this.hp/this.maxHp),6);}
+      if(this.trialEnemy&&this.boss){if(this.trialBarrier){c.strokeStyle='#d9bcf1';c.lineWidth=2.5;c.setLineDash([6,5]);c.beginPath();c.ellipse(this.x,this.y-46*this.scale,58,84,0,0,Math.PI*2);c.stroke();c.setLineDash([]);}c.fillStyle='#101617';c.fillRect(this.x-46,this.y-112*this.scale,92,6);c.fillStyle='#d4ab6b';c.fillRect(this.x-46,this.y-112*this.scale,92*Math.max(0,this.hp/this.maxHp),6);}
       if(this.hp<this.maxHp&&!this.boss&&(this.game.enemies.length<=100||N.dist2(this,this.game.player)<240**2)){
         c.fillStyle='#101617';c.fillRect(this.x-15,this.y-75*s,30,3);c.fillStyle=this.elite?'#d7b579':'#b8a293';c.fillRect(this.x-15,this.y-75*s,30*Math.max(0,this.hp/this.maxHp),3);
       }

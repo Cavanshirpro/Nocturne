@@ -12,11 +12,10 @@ function ready(){
 }
 test('first rank includes real enemy waves, adaptive health and a commander; no wave rewards',()=>{
   const {N,g,A,a,s}=ready(),p=g.player,stats=JSON.stringify(g.stats),gold=p.gold,xp=p.xp,kills=p.kills,waveKills=g.waveKills,bosses=g.save.data.profile.bosses,essence=p.progress.essence;
-  const normal=N.FinalGuardian.health(N.Difficulty.boss(g));let commander=false,total=0;
-  for(let i=0;i<s.count;i++){
-    g.update(.01);assert.ok(g.enemies.length>=2);
-    for(const e of g.enemies){assert.ok(e.trialEnemy);total+=e.maxHp;if(e.boss){commander=true;assert.ok(e.maxHp>=normal);}e.spawnDelay=0;e.hit(1e150,false,0,0,'bolt');}
+  const normal=N.FinalGuardian.health(N.Difficulty.boss(g));let commander=false,total=0;const seen=new Set();
+  for(let i=0;i<100&&p.ascension.pendingTrial;i++){
     g.update(.01);
+    for(const e of g.enemies){assert.ok(e.trialEnemy);if(!seen.has(e.id)){seen.add(e.id);total+=e.maxHp;}if(e.boss){commander=true;assert.ok(e.maxHp>=normal);}e.spawnDelay=0;e.hit(1e150,false,0,0,'bolt');}
   }
   assert.ok(commander);assert.ok(total>=normal*1.8);assert.equal(p.ascension.currentTier,'e-plus');assert.equal(p.gold,gold);assert.equal(p.xp,xp);assert.equal(p.kills,kills);assert.equal(g.waveKills,waveKills);assert.equal(g.save.data.profile.bosses,bosses);assert.equal(p.progress.essence,essence);assert.equal(JSON.stringify(g.stats),stats);assert.equal(g.loot.length,0);assert.equal(g.enemies.length,0);
 });
@@ -37,4 +36,20 @@ test('Legion integrity is isolated from vitality and failure clears enemies and 
 test('Legion Aegis absorbs one strike without consuming integrity; reload removes trial population',()=>{
   const {g,a,create}=ready(),p=g.player;g.update(.01);assert.ok(g.abilities.shield());p.invulnerable=0;p.hurt(1000);assert.equal(a.integrity,3);assert.equal(p.progress.aegisTime,0);
   g.checkpoint('intermission');const loaded=create();assert.ok(loaded.continueRun());assert.equal(loaded.player.ascension.lastTrial.outcome,'interrupted');assert.equal(loaded.enemies.length,0);assert.equal(loaded.combat.hazards.active.length,0);assert.equal(loaded.player.ascension.currentTier,'e-minus');
+});
+
+test('commander enforces two health thresholds and immune reinforcement wards even against extreme damage',()=>{
+  const {g,a,s}=ready();a.progress=s.count-1;g.update(.01);
+  const boss=g.enemies.find(e=>e.trialCommander),strike=e=>{e.spawnDelay=0;e.hit(1e150,false,0,0,'bolt');};
+  assert.ok(boss);
+  strike(boss);assert.ok(Math.abs(boss.hp/boss.maxHp-.7)<1e-10);strike(boss);assert.equal(boss.trialPhase,0);
+  g.update(.01);assert.equal(boss.trialPhase,1);assert.equal(boss.trialBarrier,true);
+  strike(boss);assert.ok(Math.abs(boss.hp/boss.maxHp-.7)<1e-10);
+  for(const e of g.enemies.filter(e=>e.trialReinforcement))strike(e);
+  g.update(.01);assert.equal(boss.trialBarrier,false);
+  strike(boss);assert.ok(Math.abs(boss.hp/boss.maxHp-.35)<1e-10);
+  g.update(.01);assert.equal(boss.trialPhase,2);assert.equal(boss.trialBarrier,true);
+  strike(boss);assert.ok(boss.alive);
+  for(const e of g.enemies.filter(e=>e.trialReinforcement))strike(e);
+  g.update(.01);assert.equal(boss.trialBarrier,false);strike(boss);assert.equal(boss.alive,false);
 });
