@@ -590,7 +590,7 @@ test('Solar Ruin processes both scheduled impacts even in one coarse update',()=
   const e=new N.Enemy(g,'gargoyle',100,0,1);e.hp=e.maxHp=1000;g.enemies=[e];g.hash.insert(e);g.combat.meteor();g.combat.updateAreas(.81);
   assert.equal(g.combat.areas.active[0].pulses,2);assert.ok(e.hp<1000);assert.equal(e.burn,3);
   assert.equal(g.combat.effects.active.filter(f=>f.kind==='meteorImpact').length,1);assert.equal(g.combat.effects.active.filter(f=>f.kind==='solarShock').length,1);
-  const hp=e.hp;g.combat.updateAreas(.4);assert.equal(e.hp,hp);assert.equal(g.combat.areas.active.length,0);
+  const hp=e.hp;g.combat.updateAreas(.4);assert.equal(e.hp,hp);assert.equal(g.combat.areas.active.filter(a=>a.kind==='meteor').length,0);assert.equal(g.combat.areas.active.filter(a=>a.kind==='crater').length,1);g.combat.updateAreas(.1);assert.ok(e.hp<hp);
 });
 test('Rapid Fire visual budget never removes logical projectiles or changes damage',()=>{
   const g=create();g.reset();g.quality='high';const p=g.player;p.critChance=0;g.camera.x=p.x;g.camera.y=p.y;

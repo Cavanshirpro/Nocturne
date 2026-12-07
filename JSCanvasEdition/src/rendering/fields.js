@@ -13,6 +13,8 @@ const styles=Object.freeze({
  veil:{name:'VEIL',team:'ALLY',effect:'SLOW ONLY',color:'#86d6df',glyph:'feather'},
  rift:{name:'RIFT',team:'ALLY',effect:'PULL + DAMAGE',color:'#b9a4ec',glyph:'spiral'},
  meteor:{name:'METEOR',team:'ALLY',effect:'IMPACT',color:'#e8bc82',glyph:'crater'},
+ crater:{name:'BURNING CRATER',team:'ALLY',effect:'BURN',color:'#e69a65',glyph:'crater'},
+ lattice:{name:'WINTER LATTICE',team:'ALLY',effect:'FROST',color:'#9dd9ed',glyph:'feather'},
  circle:{name:'IMPACT',team:'DANGER',effect:'MOVE OUT',color:'#ef8f82',glyph:'triangle'},
  ring:{name:'SHOCK RING',team:'DANGER',effect:'USE THE GAP',color:'#f2ac80',glyph:'gap'},
  seal:{name:'VOID SEAL',team:'DANGER',effect:'SILENCE',color:'#e19ac8',glyph:'lock'}
@@ -71,6 +73,9 @@ function allied(c,g,a,count,busy,label){
   for(let i=0;i<bits;i++){const an=i*TAU/bits,rad=r*(.55+.04*Math.sin(t*1.6+i)),x=a.x+Math.cos(an)*rad,y=a.y+Math.sin(an)*rad;c.strokeStyle=color+'70';c.beginPath();c.moveTo(x-5,y+3);c.quadraticCurveTo(x-3,y-9*growth,x+3,y-12*growth);c.moveTo(x-3,y-3*growth);c.lineTo(x-9,y-7*growth);c.moveTo(x,y-7*growth);c.lineTo(x+5,y-9*growth);c.stroke();if(!busy){c.fillStyle=color+'66';c.beginPath();c.moveTo(x-2,y-5);c.quadraticCurveTo(x-12,y-14*growth,x-8,y-3);c.quadraticCurveTo(x-4,y,x-2,y-5);c.fill();}}
  }else if(d.type==='rift'){
   c.strokeStyle=color+'90';for(let i=0;i<(busy?2:3);i++){const an=i*TAU/3-t*.55;c.beginPath();c.arc(a.x,a.y,r*(.22+i*.16),an,an+Math.PI*1.2);c.stroke();}if(!busy){for(let j=0;j<3;j++){const q=frozen?.6:(t*.4+j/3)%1,an=j*TAU/3-t*.55,rr=r*(.75-q*.6);c.fillStyle=color+'77';c.beginPath();c.arc(a.x+Math.cos(an)*rr,a.y+Math.sin(an)*rr,1.5,0,TAU);c.fill();}}c.fillStyle='#090e18e0';c.beginPath();c.ellipse(a.x,a.y,r*.12,r*.08,0,0,TAU);c.fill();
+ }else if(d.type==='crater'||d.type==='lattice'){
+  c.strokeStyle=color+'99';c.lineWidth=1.4;
+  for(let i=0;i<bits;i++){const an=i*TAU/bits,rr=r*.6,x=a.x+Math.cos(an)*rr,y=a.y+Math.sin(an)*rr;c.beginPath();if(d.type==='crater'){c.moveTo(a.x,a.y);c.lineTo(x*.65+a.x*.35+4,y*.65+a.y*.35-4);c.lineTo(x,y);}else{const h=8+growth*12;c.moveTo(x-4,y);c.lineTo(x,y-h);c.lineTo(x+4,y);c.closePath();}c.stroke();}
  }else if(d.type==='meteor'){
   if(pre){const progress=clamp(a.age/Math.max(.01,a.delay),0,1);c.strokeStyle=color;c.lineWidth=2;c.beginPath();c.arc(a.x,a.y,r*.82,-Math.PI/2,-Math.PI/2+progress*TAU);c.stroke();c.fillStyle='#17131e88';c.beginPath();c.ellipse(a.x,a.y,r*(.12+.25*progress),r*(.07+.13*progress),0,0,TAU);c.fill();}
   else{c.strokeStyle=color+'66';for(let i=0;i<bits;i++){const an=i*TAU/bits;c.beginPath();c.moveTo(a.x+Math.cos(an)*r*.25,a.y+Math.sin(an)*r*.25);c.lineTo(a.x+Math.cos(an+.1)*r*.7,a.y+Math.sin(an+.1)*r*.7);c.stroke();}}
@@ -101,6 +106,8 @@ function hostile(c,g,h,label){
 function draw(g,c){
  const groups=plan(g),busy=g.combat.areas.active.length>16||g.quality==='low',seen=new Set(),allyLabels=new Set();
  for(const item of [...groups].sort((a,b)=>a.score-b.score))if(!seen.has(item.area.kind)&&seen.size<3){seen.add(item.area.kind);allyLabels.add(item);}
+ const briars=groups.map(x=>x.area).filter(a=>a.kind==='thorn'&&a.evolved&&phase(a)==='active');let links=0;c.save();c.strokeStyle='#8fcd9e88';c.lineWidth=1.5;c.setLineDash([3,5]);
+ for(let i=0;i<briars.length&&links<4;i++)for(let j=i+1;j<briars.length&&links<4;j++){const a=briars[i],b=briars[j];if(N.dist2(a,b)>=Math.min(220,a.radius+b.radius)**2)continue;c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();links++;}c.restore();
  for(const item of groups)allied(c,g,item.area,item.sampled?0:item.count,busy,allyLabels.has(item));
  const hazards=g.combat.hazards.active.filter(h=>phase(h)!=='expired'&&g.visible(h.x,h.y,h.radius));
  const labels=new Set([...hazards].sort((a,b)=>(contains(a,g.player)?-1:1)-(contains(b,g.player)?-1:1)||Math.hypot(a.x-g.player.x,a.y-g.player.y)-Math.hypot(b.x-g.player.x,b.y-g.player.y)).slice(0,2));

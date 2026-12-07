@@ -5,7 +5,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
   // All state is target-local and serializable. Secondary damage never invokes
   // the hit hook; no RNG, recursive chains, or dependence on graphics quality.
   const limits=Object.freeze({arcaneStacks:3,arcaneTime:4,conductiveStacks:3,conductiveTime:3,lunarStacks:3,lunarTime:5,
-    soulScar:3,armorFracture:3,brittle:3,rooted:1,riftMark:1,crystal:3,reactionGate:.65,markGate:.12});
+    soulScar:3,armorFracture:3,brittle:3,rooted:1,riftMark:1,crystal:3,reactionGate:.65,markGate:.12,craterGate:.6,latticeGate:.6,briarGate:.65});
   const stacks=['arcaneStacks','conductiveStacks','lunarStacks'];
   const timers=Object.keys(limits).filter(k=>!stacks.includes(k));
   const resistance=e=>e.boss?.35:e.elite?.75:1;
