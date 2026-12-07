@@ -188,6 +188,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       button.textContent=active?'FORM ACTIVE':boost.charges<1?'F · NEED 100 ESSENCE':'F · UNLEASH '+boost.charges+' CHARGE'+(boost.charges===1?'':'S');
       document.getElementById('demon-preview').textContent=active?'Banking '+N.fmt(q.essence)+' essence for your next form':boost.charges?N.fmt(boost.duration)+'s · ×'+N.fmt(boost.power)+' damage · ×'+N.fmt(boost.speed)+' speed':'Collect jewels. Transform when you choose.';
       document.getElementById('special-button').textContent=a.icon+' '+a.name.toUpperCase();document.getElementById('special-button').disabled=g.state!=='playing'||q.silenceTime>0;document.getElementById('special-text').textContent=g.abilities.focusing()?(g.abilities.focusTarget?'LOCKED · '+Math.round(g.abilities.charge/1.2*100)+'% · RELEASE':'AIM AT A FOE · Z RETARGET'):q.silenceTime>0?'SEALED '+q.silenceTime.toFixed(1)+'s · DASH / AEGIS':g.abilities.charging?'CHARGING '+Math.round(g.abilities.charge/1.2*100)+'%':q.specialRemaining>0?q.specialRemaining.toFixed(1)+'s RECOVERY':q.special==='lunarFocus'?'RMB HOLD · AIM / Z RETARGET':'RMB HOLD / Q · READY';
+      const echoGuide=N.AscensionTrials.echoGuide(g);if(echoGuide)document.getElementById('special-text').textContent='Required: '+echoGuide.name+' · '+echoGuide.action;
       const shieldButton=document.getElementById('shield-button');
       const guard=N.AscensionTrials.guardState(g);
       shieldButton.disabled=g.state!=='playing'||q.aegisRemaining>0||!!guard&&!guard.canCast;

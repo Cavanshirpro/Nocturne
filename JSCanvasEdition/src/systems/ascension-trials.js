@@ -61,14 +61,21 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
       const hint={move:'Move into the blue circle. Do not cast yet.',wait:'Stay inside. Cast when the final 1.2s window opens.',cast:'Press E or tap Aegis before the pulse.',armed:'Stay inside until the pulse strikes.',return:'Keep your shield active and return before impact.',recovery:'Shield is not ready. Stay inside the ward.'}[code];
       return {ward,left,distance,inside,window,active,ready,code,title,hint,canCast:code==='cast',current:a.progress+1,completed:a.progress,count:s.count,windowTime:GUARD_WINDOW,cycleTime:a.progress?GUARD_INTERVAL:(a.firstPulse||4),cooldown:q.aegisRemaining};
     },
+    echoGuide(g){
+      const p=g.player,a=p.ascension.pendingTrial?.arena,s=this.stage(g);if(!a||s?.kind!=='echo')return null;
+      const b=this.target(g),id=this.requiredSpell(g),spell=N.SPECIALS[id],selected=p.progress.special===id,charging=g.abilities.charging&&selected,charge=charging?N.clamp(g.abilities.charge/1.2,0,1):0,minimum=Math.ceil(s.charge*100),ready=charge+1e-9>=s.charge,locked=id!=='lunarFocus'||!!this.focusLock(g,g.abilities.aim()),recovery=p.progress.specialRemaining;
+      const phase=b.counterReady?'exposed':b.open?'spent':'shielded';
+      const action=!selected?'SELECT '+spell.name+' · Z':phase==='spent'?'COUNTER SPENT · WAIT':recovery>0&&!charging?'SPELL RECOVERING':id==='lunarFocus'&&!locked?'AIM AT THE CORE':!charging?'HOLD RIGHT MOUSE':!ready?'KEEP CHARGING':phase!=='exposed'?'HOLD · WAIT FOR EXPOSED':'RELEASE NOW';
+      return {id,name:spell.name,icon:spell.icon,color:spell.color,phase,action,selected,charge,minimum,locked,recovery,until:b.until,progress:a.progress,count:s.count,volleys:b.volleys,attackStep:a.attackCycle===b.cycle?a.attackStep:0,pattern:b.label,benchmark:s.benchmark?{done:Math.min(a.progress*b.volleys,p.ascension.pendingTrial.benchmark.requiredAttacks),total:p.ascension.pendingTrial.benchmark.requiredAttacks}:null,hint:id==='lunarFocus'?'Aim at the marked core to lock Moon Wisps.':id==='soulstorm'?'Move near the core before releasing.':'Aim at the marked core.'};
+    },
     instruction(g){
       const t=g.player.ascension.pendingTrial,a=t?.arena,s=this.stage(g);
       if(!a||!s)return '';
       if(s.kind==='war')return N.AscensionWar.instruction(g,s,a);
       if(s.kind==='seal')return 'Hold the marked seal · '+a.progress+'/'+s.count+' · '+a.hold.toFixed(1)+'/'+s.hold.toFixed(1)+'s';
       if(s.kind==='guard'){const d=this.guardState(g);return d?d.title+' · Pulse '+d.current+'/'+d.count+' · '+d.left.toFixed(1)+'s':'All pulses blocked';}
-      const boss=s.kind==='echo'?N.AscensionGuardian.state(this.current(g),s,a):null;
-      return (s.benchmark?'5× CRUCIBLE · '+(a.progress*boss.volleys)+'/'+t.benchmark.requiredAttacks+' attack budget · ':'')+(boss?(boss.counterReady?'EXPOSED '+boss.until.toFixed(1)+'s':boss.open?'COUNTER SPENT '+boss.until.toFixed(1)+'s':'SHIELDED · '+boss.label+' · '+boss.until.toFixed(1)+'s')+' · ':'')+N.SPECIALS[this.requiredSpell(g)].name+' · charge '+Math.ceil(s.charge*100)+'% · aim at core · '+a.progress+'/'+s.count;
+      if(s.kind==='echo'){const d=this.echoGuide(g);return 'Required spell: '+d.name+' · '+d.phase.toUpperCase()+' '+d.until.toFixed(1)+'s · '+d.action+' · '+d.progress+'/'+d.count;}
+      return N.SPECIALS[this.requiredSpell(g)].name+' · charge '+Math.ceil(s.charge*100)+'% · aim at core · '+a.progress+'/'+s.count;
     },
     remaining(g){const a=g.player.ascension.pendingTrial?.arena,s=this.stage(g),c=this.current(g);return a&&s?Math.max(0,s.limit-a.time):Math.max(0,(c?.duration||0)-(g.player.ascension.pendingTrial?.elapsed||0));},
     ritual(g,id,charge,target){

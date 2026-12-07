@@ -99,3 +99,12 @@ test('Lunar Focus requires a real core lock, sufficient charge and an exposed co
  assert.equal(a.progress,before+1);assert.equal(a.counterCycle,0);assert.ok(g.combat.effects.active.some(e=>e.kind==='trialFocusBolt'));assert.equal(g.combat.focusShots.active.length,0);
  p.progress.specialRemaining=0;assert.ok(g.abilities.begin());g.abilities.update(1.2);assert.ok(g.abilities.release());assert.equal(a.progress,before+1);
 });
+
+test('guardian guide uses exact Grimoire spell names and reports selection, charge and exposed window',()=>{
+ const f=encounter(),{N,g,p,A,B,c,s,a,elements}=f;
+ for(let i=0;i<s.spells.length;i++){a.progress=i;const d=A.echoGuide(g);assert.equal(d.name,N.SPECIALS[s.spells[i]].name);assert.match(A.instruction(g),new RegExp(d.name));N.WaveUI.update(g);assert.equal(elements.get('echo-required-spell').textContent,d.icon+' '+d.name);}
+ a.progress=0;a.time=4;a.attackCycle=0;a.attackStep=B.volleys(c,s);g.abilities.select('slash');p.progress.specialRemaining=0;
+ assert.equal(A.echoGuide(g).phase,'exposed');assert.equal(A.echoGuide(g).action,'HOLD RIGHT MOUSE');
+ assert.ok(g.abilities.begin());g.abilities.update(1.2);assert.equal(A.echoGuide(g).action,'RELEASE NOW');
+ a.counterCycle=0;assert.equal(A.echoGuide(g).action,'COUNTER SPENT · WAIT');
+});

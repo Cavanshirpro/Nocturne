@@ -59,7 +59,10 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
       ctx.setLineDash(b.open?[]:[5,4]);ctx.beginPath();ctx.arc(0,0,46,0,TAU);ctx.stroke();ctx.setLineDash([]);
       const width=132;ctx.fillStyle='#353b44';ctx.fillRect(-width/2,-61,width,6);ctx.fillStyle=color;ctx.fillRect(-width/2,-61,width*Math.max(0,1-a.progress/s.count),6);
       ctx.font='bold 12px Arial';ctx.textAlign='center';ctx.fillStyle=color;ctx.fillText(b.profile.name.toUpperCase()+' · '+a.progress+'/'+s.count,0,-72);
-      ctx.fillText(b.counterReady?'EXPOSED · '+b.until.toFixed(1)+'s':b.open?'COUNTER SPENT · '+b.until.toFixed(1)+'s':'SHIELDED · '+b.label,0,65);
+      const guide=N.AscensionTrials.echoGuide(g);ctx.strokeStyle='#111923';ctx.lineWidth=4;
+      const state=b.counterReady?'EXPOSED · '+b.until.toFixed(1)+'s':b.open?'COUNTER SPENT · '+b.until.toFixed(1)+'s':'SHIELDED · '+b.label;
+      ctx.strokeText(state,0,65);ctx.fillText(state,0,65);
+      if(guide){ctx.font='bold 15px Arial';ctx.fillStyle=guide.color;const spell='Required: '+guide.name;ctx.strokeText(spell,0,-91);ctx.fillText(spell,0,-91);ctx.font='bold 11px Arial';const charge='CHARGE ≥ '+guide.minimum+'%';ctx.strokeText(charge,0,83);ctx.fillText(charge,0,83);}
       ctx.restore();
     }
   };

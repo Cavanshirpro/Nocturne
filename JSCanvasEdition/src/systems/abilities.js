@@ -39,6 +39,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       const a=this.game.input.aim?.active?{...this.game.input.aim}:this.aim(),moved=!this.focusAim||Math.hypot(a.x-this.focusAim.x,a.y-this.focusAim.y)>18;
       if(moved){this.focusAim=a;this.focusManual=false;}
       const candidates=this.focusCandidates(),best=candidates[0],old=candidates.find(c=>c.e===this.focusTarget);
+      if(N.AscensionTrials.stage(this.game)?.kind==='echo'){this.focusTarget=best?.e||null;return this.focusTarget;}
       if(!old||force||!this.focusManual&&moved&&best&&best.score+18<old.score)this.focusTarget=best?.e||null;
       return this.focusTarget;
     }
