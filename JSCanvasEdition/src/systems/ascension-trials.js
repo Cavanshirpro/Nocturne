@@ -4,32 +4,35 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
   'use strict';const N=window.Nocturne,TAU=Math.PI*2;
   const phase=(kind,name,limit,count,extra={})=>Object.freeze({kind,name,limit,count,...extra});
   function phases(n){
-    if(n===1)return [];
     const hold=1.1+Math.min(1.1,n*.07),charge=.4+Math.min(.35,n*.025);
     const list=[phase('seal','Seal Conquest',24+n,2+Math.floor(n/6),{hold}),phase('ritual','Arcane Precision',30+n,2,{charge,spells:['slash','frostfall']})];
-    if(n>=3)list.push(phase('guard','Aegis Resonance',21+10*Math.floor((n-3)/4),1+Math.floor((n-3)/4)));
-    if(n>=4){const count=2+Math.floor(n/4);list.push(phase('echo','Guardian Echo',24+count*19,count,{charge,spells:['slash','frostfall','soulstorm']}));}
+    if(n>=1)list.push(phase('guard','Aegis Resonance',21+10*Math.floor((n-3)/4),1+Math.floor((n-3)/4)));
+    // Static upper bound keeps interrupted saves readable; live goal is snapshotted per attempt.
+    list.push(phase('echo','Guardian Echo',1200,64,{charge,spells:n===1?['slash','frostfall']:['slash','frostfall','soulstorm'],benchmark:true}));
     if(n>=8)list.push(phase('seal','Fractured Dominion',30+n,3+Math.floor(n/8),{hold:hold+.3}));
     if(n>=12)list.push(phase('echo','Sovereign Core',24+6*19,6,{charge:.8,spells:['frostfall','soulstorm','slash']}));
     return list;
   }
   N.ASCENSION_TRIALS=Object.freeze(Object.fromEntries(N.ASCENSION_TIERS.slice(1).map(t=>{
-    const n=t.order,first=n===1,stages=Object.freeze(phases(n)),duration=first?20:stages.reduce((s,p)=>s+p.limit,0);
+    const n=t.order,first=n===1,stages=Object.freeze(phases(n)),duration=stages.reduce((s,p)=>s+p.limit,0);
     return [t.trial,Object.freeze({id:t.trial,tierId:t.id,name:first?'First Ember':t.name+' · '+t.power.name,implemented:true,duration,
-      distance:first?250:0,dashes:first?1:0,turns:0,leg:140+n*6,stages,arenaRadius:440,
+      distance:0,dashes:0,turns:0,leg:140+n*6,stages,arenaRadius:440,
       warningEvery:first?4:Math.max(2.5,4-n*.1),warningDelay:first?1.2:Math.max(.8,1.25-n*.025),radius:first?50:50+n*2,
-      description:first?'Move 250 units and dash once in 20 seconds. Warnings are nonlethal; being caught fails the trial.':stages.map(p=>p.name+' ('+p.count+' objectives, '+p.limit+'s)').join(' → ')+'. Stay in the arena. Capture seals, aim charged rituals at the marked core, and time Aegis to the pulse. Guardians alternate attacks with exposed counter windows; stay inside the shrinking arena at higher ranks. No XP, gold or loot.'
+      description:stages.map(p=>p.benchmark?p.name+' (5× normal boss attack budget)':p.name+' ('+p.count+' objectives, '+p.limit+'s)').join(' → ')+'. Stay in the arena. Capture seals, aim charged rituals at the marked core, and time Aegis to the pulse. Guardians alternate attacks with exposed counter windows; stay inside the shrinking arena at higher ranks. No XP, gold or loot.'
     })];
   })));
   const angleDelta=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
   N.AscensionTrials={
     current(g){return N.ASCENSION_TRIALS[g.player.ascension.pendingTrial?.id]||null;},
-    stage(g){const t=g.player.ascension.pendingTrial,c=this.current(g);return c?.stages[t?.arena?.index]||null;},
+    stage(g){const t=g.player.ascension.pendingTrial,c=this.current(g),s=c?.stages[t?.arena?.index];if(!s)return null;
+      if(!s.benchmark||!t.benchmark)return s;
+      const count=N.AscensionGuardian.counterGoal(c,s,t.benchmark);return {...s,count,limit:30+count*22};
+    },
     start(g){
       const p=g.player,s=p.ascension,e=N.Ascension.evaluate(p,g),tier=N.Ascension.next(p),c=tier&&N.ASCENSION_TRIALS[tier.trial];
       if(!c||!N.WaveCycle.preparing(g)||g.state!=='playing'||!e.trialAvailable||s.pendingTrial||p.pendingLevels>0)return false;
       g.combat.clear();g.abilities.cancel();
-      s.pendingTrial={id:c.id,elapsed:0,distance:0,lastX:p.x,lastY:p.y,warningClock:0,startDashes:g.stats.dashes,turns:0,legX:0,legY:0,lastLegX:0,lastLegY:0};
+      s.pendingTrial={id:c.id,benchmark:N.AscensionGuardian.benchmark(g),elapsed:0,distance:0,lastX:p.x,lastY:p.y,warningClock:0,startDashes:g.stats.dashes,turns:0,legX:0,legY:0,lastLegX:0,lastLegY:0};
       if(c.stages.length){s.pendingTrial.arena={x:p.x,y:p.y,index:0,time:0,progress:0,hold:0,armed:false};this.announce(g);}
       else g.ui.banner(c.name.toUpperCase(),'MOVE THROUGH THE WARNINGS · USE VEILSTEP');
       g.checkpoint('intermission');return true;
@@ -50,7 +53,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
       if(s.kind==='seal')return 'Hold the marked seal · '+a.progress+'/'+s.count+' · '+a.hold.toFixed(1)+'/'+s.hold.toFixed(1)+'s';
       if(s.kind==='guard')return 'Stay inside the central circle · Aegis (E) in final 1.2s · '+a.progress+'/'+s.count+' · pulse '+Math.max(0,this.pulseAt(a)-a.time).toFixed(1)+'s';
       const boss=s.kind==='echo'?N.AscensionGuardian.state(this.current(g),s,a):null;
-      return (boss?(boss.counterReady?'EXPOSED '+boss.until.toFixed(1)+'s':boss.open?'COUNTER SPENT '+boss.until.toFixed(1)+'s':'SHIELDED · '+boss.label+' · '+boss.until.toFixed(1)+'s')+' · ':'')+N.SPECIALS[this.requiredSpell(g)].name+' · charge '+Math.ceil(s.charge*100)+'% · aim at core · '+a.progress+'/'+s.count;
+      return (s.benchmark?'5× CRUCIBLE · '+(a.progress*boss.volleys)+'/'+t.benchmark.requiredAttacks+' attack budget · ':'')+(boss?(boss.counterReady?'EXPOSED '+boss.until.toFixed(1)+'s':boss.open?'COUNTER SPENT '+boss.until.toFixed(1)+'s':'SHIELDED · '+boss.label+' · '+boss.until.toFixed(1)+'s')+' · ':'')+N.SPECIALS[this.requiredSpell(g)].name+' · charge '+Math.ceil(s.charge*100)+'% · aim at core · '+a.progress+'/'+s.count;
     },
     remaining(g){const a=g.player.ascension.pendingTrial?.arena,s=this.stage(g),c=this.current(g);return a&&s?Math.max(0,s.limit-a.time):Math.max(0,(c?.duration||0)-(g.player.ascension.pendingTrial?.elapsed||0));},
     ritual(g,id,charge,target){
@@ -75,7 +78,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
       const left=this.pulseAt(a)-a.time;
       if(left>0&&left<=1.2&&Math.hypot(p.x-a.x,p.y-a.y)<=112){a.armed=true;return true;}return false;
     },
-    meets(g,t,c){return c.stages.length?t.arena?.index===c.stages.length:t.elapsed>=c.duration&&t.distance>=c.distance&&g.stats.dashes-t.startDashes>=c.dashes;},
+    meets(g,t,c){return !!t.benchmark&&t.arena?.index===c.stages.length;},
     finish(g,outcome,reason){
       const p=g.player,s=p.ascension,t=s.pendingTrial,c=this.current(g);if(!t||!c)return false;
       if(!['completed','failed'].includes(outcome)||outcome==='completed'&&(!N.WaveCycle.preparing(g)||g.state!=='playing'||!this.meets(g,t,c)||!N.Ascension.evaluate(p,g,c.tierId).eligible))return false;
@@ -85,7 +88,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
       g.checkpoint('intermission');return true;
     },
     nextStage(g,t,c){
-      const a=t.arena;a.index++;a.time=0;a.progress=0;a.hold=0;a.armed=false;delete a.attackCycle;delete a.counterCycle;a.firstPulse=this.stage(g)?.kind==='guard'?Math.max(4,g.player.progress.aegisRemaining+1.5):4;t.warningClock=0;g.combat.clear();g.abilities.cancel();
+      const a=t.arena;a.index++;a.time=0;a.progress=0;a.hold=0;a.armed=false;delete a.attackCycle;delete a.attackStep;delete a.counterCycle;a.firstPulse=this.stage(g)?.kind==='guard'?Math.max(4,g.player.progress.aegisRemaining+1.5):4;t.warningClock=0;g.combat.clear();g.abilities.cancel();
       if(a.index===c.stages.length)return this.finish(g,'completed','All Ascension objectives mastered.');
       this.announce(g);return true;
     },
@@ -122,7 +125,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
       }
       g.combat.update(dt,!!a);
       if(a&&s&&a.progress>=s.count)return this.nextStage(g,t,c);
-      if(!a&&t.elapsed>=c.duration){const met=this.meets(g,t,c);return this.finish(g,met?'completed':'failed',met?'Ascension ordeal mastered.':'Move 250 units and use Veilstep once.');}
+      if(!a)return this.finish(g,'failed','Trial state missing. Retry the ordeal.');
     },
     draw(g,c){
       const a=g.player.ascension.pendingTrial?.arena,s=this.stage(g),trial=this.current(g);if(!a||!s)return;
