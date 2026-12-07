@@ -243,7 +243,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       const g=this.game,p=g.player,rank=p.weapons.orbit,W=N.MOON_WISPS,phase=N.moonPhase(p),range=Math.min(420,N.wispRange(rank)*phase.range),targets=this.haloTargets;
       targets.length=0;g.hash.query(p.x-range,p.y-range,p.x+range,p.y+range,this.areaCandidates);
       for(const e of this.areaCandidates)if(e.alive&&e.spawnDelay<=0&&N.dist2(p,e)<=range*range)targets.push(e);
-      targets.sort((a,b)=>((rank>=8?(b.lunarStacks||0)-(a.lunarStacks||0):0)||N.dist2(p,a)-N.dist2(p,b)||a.id-b.id));
+      targets.sort((a,b)=>((N.moonPhasesUnlocked(p)?(b.lunarStacks||0)-(a.lunarStacks||0):0)||N.dist2(p,a)-N.dist2(p,b)||a.id-b.id));
       const count=Math.min(targets.length,N.wispTargets(rank));if(!count)return false;
       const excluded=new Set(targets.slice(0,count).map(e=>e.id));
       const power=(W.strikeDamage+W.strikePerRank*rank)*N.wispPower(rank)*phase.power/count,wisps=Math.min(32,1+rank);

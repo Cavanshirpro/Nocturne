@@ -54,7 +54,7 @@ function lunarFocus(c,g){
  c.strokeStyle='#f3eeff';c.lineWidth=3;c.beginPath();c.arc(0,0,r+12,-Math.PI/2,-Math.PI/2+TAU*t);c.stroke();
  c.textAlign='center';c.font='bold 11px Arial';c.fillStyle=color;c.strokeStyle='#11131c';c.lineWidth=4;
  const trial=e.trialCore,required=trial?N.AscensionTrials.requiredSpell(g):null,ready=trial&&e.counterReady&&required==='lunarFocus'&&t+1e-9>=N.AscensionTrials.stage(g).charge;
- const label=trial?(ready?'Lunar Focus · RELEASE':!e.counterReady?'Lunar Focus · WAIT FOR EXPOSED':required!=='lunarFocus'?'REQUIRED: '+N.SPECIALS[required].name:'Lunar Focus · '+Math.floor(t*100)+'%'):t>=1?(evolved?'CINDER FOCUS · RELEASE':phase.role.toUpperCase()+' · RELEASE'):(evolved?'CINDER FOCUS':phase.role.toUpperCase()+' LOCK')+' · '+Math.floor(t*100)+'%';
+ const label=trial?(ready?'Lunar Focus · RELEASE':!e.counterReady?'Lunar Focus · WAIT FOR EXPOSED':required!=='lunarFocus'?'REQUIRED: '+N.SPECIALS[required].name:'Lunar Focus · '+Math.floor(t*100)+'%'):t>=1?(evolved?'CINDER FOCUS · RELEASE':(N.moonPhasesUnlocked(p)?phase.role.toUpperCase():'LUNAR FOCUS')+' · RELEASE'):(evolved?'CINDER FOCUS':(N.moonPhasesUnlocked(p)?phase.role.toUpperCase():'LUNAR')+' LOCK')+' · '+Math.floor(t*100)+'%';
  c.strokeText(label,0,-r-19);c.fillText(label,0,-r-19);
  c.translate(0,r+24);c.fillStyle='#191822';c.fillRect(-45,-3,90,5);c.fillStyle=color;c.fillRect(-45,-3,90*t,5);c.restore();
 }
@@ -64,7 +64,7 @@ function lunarFocusShot(c,b,g){
  c.rotate(angle);if(b.delay>0){crescent(c,6,col);c.restore();return;}
  const tail=Math.min(31,Math.max(13,Math.hypot(dx,dy)*2));
  c.fillStyle=b.evolved?'#e79a6466':'#9b79ea66';c.beginPath();c.moveTo(8,0);c.quadraticCurveTo(-8,-7,-tail,0);c.quadraticCurveTo(-8,7,8,0);c.fill();
- if(b.evolved){c.fillStyle='#e88850';c.beginPath();c.moveTo(11,0);c.lineTo(-4,-7);c.lineTo(-11,0);c.lineTo(-4,7);c.closePath();c.fill();c.fillStyle='#fff1cc';c.beginPath();c.arc(2,0,4,0,TAU);c.fill();}else {phaseGlyph(c,phase,9,col);crescent(c,4,'#fff5ff');}c.restore();
+ if(b.evolved){c.fillStyle='#e88850';c.beginPath();c.moveTo(11,0);c.lineTo(-4,-7);c.lineTo(-11,0);c.lineTo(-4,7);c.closePath();c.fill();c.fillStyle='#fff1cc';c.beginPath();c.arc(2,0,4,0,TAU);c.fill();}else {if(!b.phase||b.phase==='base')crescent(c,9,col);else phaseGlyph(c,phase,9,col);crescent(c,4,'#fff5ff');}c.restore();
 }
 function lunarMark(c,e){
  if(e.cinderBrand>0&&e.cinderBrandTime>0){c.save();c.globalCompositeOperation='source-over';c.translate(e.x,e.y-12);const r=Math.min(38,e.radius+10);c.strokeStyle='#efac6b';c.lineWidth=2;for(let i=0;i<e.cinderBrand;i++){const a=-Math.PI/2+(i-1)*.8;c.beginPath();c.arc(0,0,r,a-.26,a+.26);c.stroke();c.fillStyle='#ffcb8b';c.fillRect(Math.cos(a)*(r+4)-2,Math.sin(a)*(r+4)-2,4,4);}c.restore();}

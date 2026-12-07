@@ -132,11 +132,11 @@ test('empty focus release is free, silence cancels and reduced motion keeps targ
 
 test('Waxing chains only to nearby non-primary enemies and Full Moon splashes',()=>{
  for(const [time,kind] of [[12,'phaseChain'],[24,'phaseFull']]){
-  const {N,g}=setup(8);g.time=time;const primary=foe(N,g,200),secondary=foe(N,g,310),near=foe(N,g,285);
+  const {N,g}=setup(8);g.time=time;const primary=foe(N,g,200),secondary=foe(N,g,310),near=foe(N,g,260);
   // Fill the four primary slots with nearer enemies so the outer target is a true secondary.
   foe(N,g,195);foe(N,g,190);foe(N,g,185);
   assert.ok(g.combat.wispStrike());assert.ok(primary.hp<primary.maxHp);
-  assert.ok(near.hp<near.maxHp);assert.ok(g.combat.effects.active.some(e=>e.kind===kind));g.draw();
+  assert.ok(near.hp<near.maxHp);assert.equal(secondary.hp,secondary.maxHp);assert.ok(g.combat.effects.active.some(e=>e.kind===kind));g.draw();
  }
 });
 test('Waning ward reaches further and slows more than baseline',()=>{
