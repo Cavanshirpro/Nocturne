@@ -19,7 +19,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         if (e.repeat) return;
         if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') game.player?.dash();
         if (e.code === 'Escape' || e.code === 'KeyP') game.ui?.togglePause();
-        if(e.code==='KeyQ'){game.abilities?.begin();game.abilities?.release();}
+        if(e.code==='KeyQ'&&game.abilities?.begin())game.abilities.release();
         if(e.code==='KeyZ')game.abilities?.cycle();
         if(e.code==='KeyF')game.abilities?.transform();
         if(e.code==='KeyE')game.abilities?.shield();

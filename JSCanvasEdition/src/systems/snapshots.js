@@ -23,6 +23,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     loot:g.loot.filter(e=>e.alive).map(e=>({...take(e,['x','y','value','age','phase']),type:e.type,magnet:e.magnet})),
     projectiles:g.combat.projectiles.active.map(b=>({...take(b,SHOT_FIELDS),crit:b.crit,pierce:b.pierce,evolved:b.evolved,source:b.source,color:b.color,blast:b.blast,freeze:b.freeze,expose:b.expose,hitIds:[...b.hitIds]})),
     hostile:g.combat.hostile.active.map(b=>take(b,SHOT_FIELDS)),hazards:g.combat.hazards.active.map(h=>({...take(h,HAZARD_FIELDS),kind:h.kind||'circle',meteor:!!h.meteor,...take(h,['inner','angle','gap','silence'])})),
+    focusShots:g.combat.focusShots.active.filter(b=>g.enemies.some(e=>e.id===b.targetId&&e.alive&&!e.trialEnemy)).map(b=>({...b})),
     areas:g.combat.areas.active.map(a=>({...a})),cooldown:g.combat.cooldown,spellTimers:{...g.combat.spellTimers},wispHits:[...g.combat.wispHits]
   });
   N.validWorld=w=>{
@@ -48,6 +49,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     if(['meteor','lance','thorn','rift','rapid','cannon','burst','glacier','halo','wispStrike','wispWard'].some(id=>w.spellTimers[id]!==undefined&&!Number.isFinite(w.spellTimers[id])))return false;
     if(w.spellTimers.solarCharge!==undefined&&(!Number.isInteger(w.spellTimers.solarCharge)||w.spellTimers.solarCharge<0||w.spellTimers.solarCharge>3))return false;
     if(['wispStrike','wispWard'].some(id=>w.spellTimers[id]!==undefined&&w.spellTimers[id]<0))return false;
+    if(w.focusShots!==undefined&&(!Array.isArray(w.focusShots)||w.focusShots.length>32||!w.focusShots.every(b=>finite(b,['x','y','x2','y2','delay','life','damage'])&&b.delay>=0&&b.delay<=.18&&b.life>0&&b.life<=1.65&&b.damage>=0&&Number.isSafeInteger(b.targetId)&&w.enemies.some(e=>e.id===b.targetId)&&['crit','evolved','last'].every(k=>typeof b[k]==='boolean'))))return false;
     if(w.overlordSpawned!==undefined&&typeof w.overlordSpawned!=='boolean')return false;
     if(w.enemies.some(e=>e.facing!==undefined&&!['N','NE','E','SE','S','SW','W','NW'].includes(e.facing)||e.summonTimer!==undefined&&!Number.isFinite(e.summonTimer)))return false;
     if(Array.isArray(w.projectiles)&&w.projectiles.some(b=>b.source!==undefined&&![...N.SPELL_IDS,...Object.keys(N.SPECIALS)].includes(b.source)||b.color!==undefined&&!/^#[0-9a-fA-F]{6}$/.test(b.color)||['blast','freeze','expose'].some(k=>b[k]!==undefined&&(!Number.isFinite(b[k])||b[k]<0))))return false;
@@ -70,6 +72,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     g.loot=w.loot.map(data=>Object.assign(new N.Loot(g,data.type,data.x,data.y,data.value),data));
     for(const data of w.projectiles){const b=g.combat.projectiles.acquire();b.reset(data.x,data.y,data.vx,data.vy,data.damage,data.crit,data.pierce,data.evolved);b.life=data.life;b.radius=data.radius;for(const k of ['source','color','blast','freeze','expose'])if(data[k]!==undefined)b[k]=data[k];if(b.source==='rapid')b.visualId=++g.combat.rapidSerial;for(const id of data.hitIds)b.hitIds.add(id);}
     for(const [name,entries] of [['hostile',w.hostile],['hazards',w.hazards]])for(const data of entries)Object.assign(g.combat[name].acquire(),name==='hazards'?{kind:'circle',inner:0,angle:0,gap:0,silence:0,meteor:false}:{},data);
+    for(const b of w.focusShots||[])Object.assign(g.combat.focusShots.acquire(),b);
     for(const area of w.areas||[])Object.assign(g.combat.areas.acquire(),area);
     g.combat.cooldown=w.cooldown;Object.assign(g.combat.spellTimers,w.spellTimers);g.combat.wispHits=new Map(w.wispHits);
     g.hash.clear();for(const e of g.enemies)if(e.spawnDelay<=0)g.hash.insert(e);

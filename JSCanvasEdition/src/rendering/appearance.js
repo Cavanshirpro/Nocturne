@@ -51,7 +51,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         stats:Object.fromEntries(Object.entries(statSpec).map(([id,fn])=>[id,band(fn(p))])),
         talents:Object.keys(N.TALENTS).filter(id=>q.talents?.[id]>0).map(id=>({id,band:band(q.talents[id])})),
         relics:Object.entries(p.relics).filter(([,owned])=>owned).map(([id])=>id),
-        specials:Object.entries(N.SPECIALS).filter(([,s])=>p.level>=s.unlock).map(([id])=>({id,selected:q.special===id,band:band(q.arsenal?.[id]||1)})),oath:q.activeOath,essence:band((q.essence||0)/100)};
+        specials:Object.entries(N.SPECIALS).filter(([id])=>N.canSelectSpecial(p,id)).map(([id])=>({id,selected:q.special===id,band:band(q.arsenal?.[id]||1)})),oath:q.activeOath,essence:band((q.essence||0)/100)};
     },
     enemy(e){return {stage:stages.filter(n=>e.level>=n).length,level:eLevel(e),trait:e.trait||'none',elite:!!e.elite,tier:e.guardian?.tier||0,role:e.guardian?'sovereign':e.type==='overlord'?(e.summonedBy?'commander':'overlord'):e.summonedBy?'soldier':e.boss?'warden':'creature',enraged:!!e.guardian&&e.hp<e.maxHp*.4};},
     playerBack(c,p,d=this.player(p)){
@@ -106,7 +106,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       const talentSlots={scavenger:[-12,11,34],kindling:[-23,7,45],veil:[8,5,15],frostbite:[0,11,62],bloodledger:[12,12,32],focus:[5,9,79]};
       for(const t of d.talents){const [x,y,z]=talentSlots[t.id];if(t.id==='kindling'){b.gem(x,y,z,3,'#ffb38f');b.line([[x-2,y,z+3],[x,y,z+7],[x+2,y,z+3]],'#ffcd96',.7);}else if(t.id==='veil'){for(const side of [-1,1])b.poly([[x,y,z],[x+side*5,y-2,z+5],[x+side*3,y,z-2]],'#476b69','#b9e6df');}else if(t.id==='focus')b.ring(x,y,z,3+t.band*.3,'#f0d49d');else if(t.id==='frostbite')adorn(b,'glacier',x,y,z,t.band,'#bdedfa');else b.gem(x,y,z,2.3+t.band*.3,t.id==='bloodledger'?'#ff9cae':'#f3d594');}
       d.relics.forEach((id,i)=>{const spell=Object.entries(N.WEAPONS).find(([,w])=>w.relic===id)?.[0];b.gem(-11+(i%6)*4.2,12,46-Math.floor(i/6)*5,1.6,colors[spell]||'#e6cb9b');});
-      for(const special of d.specials){const x=special.id==='slash'?-16:special.id==='frostfall'?0:16;b.gem(x,9,69,special.selected?3.8:2.5,special.id==='slash'?'#f2d0a8':special.id==='frostfall'?'#b6eaff':'#e6b8ed');if(special.selected)b.ring(x,9,69,5,'#f4e5c4');}
+      for(const special of d.specials){const x=special.id==='slash'?-16:special.id==='frostfall'?0:special.id==='lunarFocus'?24:16;b.gem(x,9,69,special.selected?3.8:2.5,special.id==='slash'?'#f2d0a8':special.id==='frostfall'?'#b6eaff':'#e6b8ed');if(special.selected)b.ring(x,9,69,5,'#f4e5c4');}
       if(d.oath)b.gem(0,12,34,4,({ember:'#ffc195',stone:'#d7d8db',wisdom:'#c9bded',pilgrim:'#b9e8e0',fortune:'#e6c789'})[d.oath]);
       for(let i=0;i<d.essence;i++)b.gem(-17,11,28+i*3,1.3,'#e3a7e3');
       // Level crown becomes an antlered sovereign diadem in Demon form.

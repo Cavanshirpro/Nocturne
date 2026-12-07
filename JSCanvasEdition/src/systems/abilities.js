@@ -10,23 +10,59 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
   N.SPECIALS=Object.freeze({
     slash:{name:'Ult Slash',icon:'☽',unlock:1,cooldown:8,color:'#f3dcc4',text:'Sweep a directed arc. Hold right mouse up to 1.2s for more reach, angle and damage. Full charge adds a narrow soul slash; marked targets enable a finisher.'},
     frostfall:{name:'Winter Dominion',icon:'❅',unlock:8,cooldown:12,color:'#bce7ef',text:'Aim a frost detonation up to 420 units away. Charge enlarges the blast and freeze; full charge fractures the area with a second frost pulse.'},
-    soulstorm:{name:'Soulstorm',icon:'✹',unlock:16,cooldown:14,color:'#ebafce',text:'Release piercing soul lances in every direction. Charge increases their count and power.'}
+    soulstorm:{name:'Soulstorm',icon:'✹',unlock:16,cooldown:14,color:'#ebafce',text:'Release piercing soul lances in every direction. Charge increases their count and power.'},
+    lunarFocus:{name:'Lunar Focus',icon:'☾',unlock:1,cooldown:9,color:'#c9b8f5',text:'Requires Moon Wisps. Hold RMB to lock a foe under the cursor; move the cursor or press Z while holding to retarget. All Wisps form a crescent and fire homing lunar bolts on release. Charge for 1.2s for maximum power. Cinder Halo adds ignition and a final burst. Shares ritual recovery.'}
   });
+  N.canSelectSpecial=(p,id)=>!!N.SPECIALS[id]&&p.level>=N.SPECIALS[id].unlock&&(id!=='lunarFocus'||p.weapons.orbit>0);
+  N.lunarFocusRange=p=>Math.min(720,440+24*Math.sqrt(Math.max(1,p.weapons.orbit)));
+  N.lunarFocusPower=(p,charge)=>((2.6+.35*p.weapons.orbit)*N.wispPower(p.weapons.orbit)+.45*(p.progress.arsenal.lunarFocus||1))*(.65+1.85*charge);
+  N.lunarFocusCooldown=p=>Math.max(4,9/(1+.06*((p.progress.arsenal.lunarFocus||1)-1)+.1*Math.log2(Math.max(1,p.weapons.orbit))));
   N.mergeProgression=p=>{
     const defaults=N.newProgression(p),old=p.progress||{};
     p.progress={...defaults,...old,talents:{...defaults.talents,...old.talents},mastery:{...defaults.mastery,...old.mastery},arsenal:{...defaults.arsenal,...old.arsenal}};
     p.progress.equipped=N.SPELL_IDS.filter(id=>p.weapons[id]>0);
-    if(p.level<N.SPECIALS[p.progress.special].unlock)p.progress.special='slash';
+    if(!N.canSelectSpecial(p,p.progress.special))p.progress.special='slash';
   };
   class Abilities {
-    constructor(game){this.game=game;this.charging=false;this.charge=0;}
+    constructor(game){this.game=game;this.charging=false;this.charge=0;this.focusTarget=null;this.focusAim=null;this.focusManual=false;}
     aim(){const g=this.game,p=g.player,a=g.input.aim;return a?.active?{x:g.camera.x+(a.x-g.width/2)/g.zoom,y:g.camera.y+(a.y-g.height/2)/g.zoom}:{x:p.x+p.lastX*240,y:p.y+p.lastY*240};}
-    begin(){if(this.game.state!=='playing'||this.game.player.progress.silenceTime>0||this.game.player.progress.specialRemaining>0||this.charging)return false;this.charging=true;this.charge=0;return true;}
-    cancel(){this.charging=false;this.charge=0;}
-    cycle(){const p=this.game.player;if(this.game.state!=='playing')return;const ids=Object.keys(N.SPECIALS).filter(id=>p.level>=N.SPECIALS[id].unlock);p.progress.special=ids[(ids.indexOf(p.progress.special)+1)%ids.length];this.cancel();this.game.ui.toast(N.SPECIALS[p.progress.special].name);}
-    select(id){const p=this.game.player;if(!N.SPECIALS[id]||p.level<N.SPECIALS[id].unlock)return false;p.progress.special=id;this.cancel();return true;}
+    focusing(){return this.charging&&this.game.player.progress.special==='lunarFocus';}
+    focusAllowed(){const g=this.game;return N.canSelectSpecial(g.player,'lunarFocus')&&(!N.WaveCycle.preparing(g)||N.AscensionWar.active(g));}
+    focusValid(e){const g=this.game,p=g.player;return !!e&&e.alive&&e.spawnDelay<=0&&N.dist2(p,e)<=N.lunarFocusRange(p)**2&&g.visible(e.x,e.y,40);}
+    focusCandidates(){
+      const g=this.game,p=g.player,a=this.aim(),mouse=g.input.aim?.active;
+      const score=e=>mouse?Math.max(0,Math.hypot(e.x-a.x,e.y-30*Math.min(2,e.scale||1)-a.y)-e.radius*.55)+Math.hypot(e.x-p.x,e.y-p.y)*.035:Math.hypot(e.x-p.x,e.y-p.y);
+      return g.enemies.filter(e=>this.focusValid(e)).map(e=>({e,score:score(e)})).sort((a,b)=>a.score-b.score||a.e.id-b.e.id);
+    }
+    refreshFocus(force=false){
+      const a=this.aim(),moved=!this.focusAim||Math.hypot(a.x-this.focusAim.x,a.y-this.focusAim.y)>24/Math.max(.1,this.game.zoom);
+      if(moved){this.focusAim=a;this.focusManual=false;}
+      const candidates=this.focusCandidates(),best=candidates[0],old=candidates.find(c=>c.e===this.focusTarget);
+      if(!old||force||!this.focusManual&&moved&&best&&best.score+18<old.score)this.focusTarget=best?.e||null;
+      return this.focusTarget;
+    }
+    begin(){
+      const g=this.game,p=g.player,q=p.progress;
+      if(g.state!=='playing'||q.silenceTime>0||q.specialRemaining>0||this.charging||!N.canSelectSpecial(p,q.special))return false;
+      if(q.special==='lunarFocus'&&(!this.focusAllowed()||g.combat.focusShots.active.length))return false;
+      this.charging=true;this.charge=0;
+      if(this.focusing())this.refreshFocus(true);
+      return true;
+    }
+    cancel(){this.charging=false;this.charge=0;this.focusTarget=null;this.focusAim=null;this.focusManual=false;}
+    cycle(){
+      const p=this.game.player;if(this.game.state!=='playing')return;
+      if(this.focusing()){
+        const candidates=this.focusCandidates();if(!candidates.length)return;
+        this.focusTarget=candidates[(candidates.findIndex(c=>c.e===this.focusTarget)+1)%candidates.length].e;
+        this.focusManual=true;this.focusAim=this.aim();return;
+      }
+      const ids=Object.keys(N.SPECIALS).filter(id=>N.canSelectSpecial(p,id));p.progress.special=ids[(ids.indexOf(p.progress.special)+1)%ids.length];this.cancel();this.game.ui.toast(N.SPECIALS[p.progress.special].name);
+    }
+    select(id){const p=this.game.player;if(!N.canSelectSpecial(p,id))return false;p.progress.special=id;this.cancel();return true;}
     release(){
       const g=this.game,p=g.player,q=p.progress;if(!this.charging)return false;
+      if(this.focusing())return this.releaseFocus();
       const charge=N.clamp(this.charge/1.2,0,1);this.cancel();if(g.state!=='playing'||q.silenceTime>0||q.specialRemaining>0)return false;
       const id=q.special,rank=q.arsenal[id],target=this.aim(),angle=Math.atan2(target.y-p.y,target.x-p.x),weight=1+charge*1.5,reach=170+rank*10+charge*110;
       q.specialRemaining=N.SPECIALS[id].cooldown/(1+.06*(rank-1));p.cast(target);g.shake=Math.max(g.shake,3+charge*3);
@@ -44,6 +80,15 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         g.combat.effect('ring',p.x,p.y,0,0,150,'#e6afd3',.5);
       }
       N.AscensionTrials.ritual(g,id,charge,target);N.AscensionPower.ritual(g);g.stats.specials=(g.stats.specials||0)+1;g.combat.sound(id);return true;
+    }
+    releaseFocus(){
+      const g=this.game,p=g.player,q=p.progress,charge=N.clamp(this.charge/1.2,0,1);
+      if(g.state!=='playing'||q.silenceTime>0||q.specialRemaining>0||!this.focusAllowed()){this.cancel();return false;}
+      const target=this.refreshFocus();if(!target){this.cancel();g.ui.toast('LUNAR FOCUS · NO TARGET');return false;}
+      const launched=g.combat.launchFocus(target,charge);
+      this.cancel();if(!launched)return false;
+      q.specialRemaining=N.lunarFocusCooldown(p);p.cast(target);if(!g.reducedMotion)g.shake=Math.max(g.shake,5+charge*6);
+      N.AscensionPower.ritual(g);g.stats.specials=(g.stats.specials||0)+1;g.combat.sound('lunarStrike',p.x);return true;
     }
     shield(){
       const g=this.game,p=g.player,q=p.progress;
@@ -70,7 +115,14 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     update(dt){
       const q=this.game.player.progress;q.specialRemaining=Math.max(0,q.specialRemaining-dt*N.AscensionPower.profile(this.game.player).recovery);
       q.silenceTime=Math.max(0,(q.silenceTime||0)-dt);q.silenceGrace=Math.max(0,(q.silenceGrace||0)-dt);
-      if(this.charging)this.charge=Math.min(1.2,this.charge+dt);
+      if(this.charging){
+        if(this.focusing()&&(!this.focusAllowed()||q.silenceTime>0)){this.cancel();}
+        else {this.charge=Math.min(1.2,this.charge+dt);if(this.focusing()){
+          const old=this.focusTarget;this.refreshFocus();const g=this.game;
+          if(this.focusTarget&&!g.reducedMotion)g.shake=Math.max(g.shake,.7+this.charge*1.7);
+          if(this.focusTarget&&old!==this.focusTarget)g.combat.sound('lunarWard',this.focusTarget.x);
+        }}
+      }
       q.demonTime=Math.max(0,q.demonTime-dt);
       q.aegisRemaining=Math.max(0,q.aegisRemaining-dt*(1+N.AscensionPower.order(this.game.player)*.02));q.aegisTime=Math.max(0,q.aegisTime-dt);if(q.aegisTime===0)q.aegis=0;
     }
@@ -78,7 +130,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       if(q.silenceTime>0){c.save();c.textAlign='center';c.font='bold 12px Arial';c.fillStyle='#ead7ff';c.strokeStyle='#131b22';c.lineWidth=3;const text='SEALED '+q.silenceTime.toFixed(1)+'s · DASH / AEGIS';c.strokeText(text,p.x,p.y-120);c.fillText(text,p.x,p.y-120);c.restore();}
       if(q.aegisTime>0&&q.aegis>0){c.save();c.strokeStyle='#acddff';c.fillStyle='#8ed2ff14';c.lineWidth=2;c.beginPath();c.ellipse(p.x,p.y-40,42,67,0,0,Math.PI*2);c.fill();c.stroke();c.restore();}
       if(q.demonTime>0){c.save();c.strokeStyle='#e5a6ce66';c.lineWidth=1.5;c.setLineDash([6,12]);c.beginPath();c.ellipse(p.x,p.y,360,280,0,0,Math.PI*2);c.stroke();c.restore();}
-      if(!this.charging)return;const a=this.aim(),angle=Math.atan2(a.y-p.y,a.x-p.x),t=this.charge/1.2,id=q.special,r=170+q.arsenal[id]*10+t*110;
+      if(!this.charging||this.focusing())return;const a=this.aim(),angle=Math.atan2(a.y-p.y,a.x-p.x),t=this.charge/1.2,id=q.special,r=170+q.arsenal[id]*10+t*110;
       c.save();c.strokeStyle=N.SPECIALS[id].color+'aa';c.fillStyle=N.SPECIALS[id].color+'12';c.lineWidth=2;
       c.beginPath();if(id==='slash'){c.moveTo(p.x,p.y);c.arc(p.x,p.y,r,angle-Math.PI*(.65+t*.55)/2,angle+Math.PI*(.65+t*.55)/2);c.closePath();}
       else if(id==='frostfall'){const d=Math.min(420,Math.hypot(a.x-p.x,a.y-p.y));c.arc(p.x+Math.cos(angle)*d,p.y+Math.sin(angle)*d,110+q.arsenal[id]*8+t*70,0,Math.PI*2);}
