@@ -16,7 +16,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
     .sort((a,b)=>N.dist2(a,e)-N.dist2(b,e)||a.id-b.id).slice(0,max);
   function visual(g,e,name,color,r=40){
     if(g.combat.effects.active.filter(f=>f.kind==='spellReaction').length>=10)return;
-    g.combat.effect('spellReaction',e.x,e.y-12,0,0,r,color,.32);
+    const fx=g.combat.effect('spellReaction',e.x,e.y-12,0,0,r,color,.32);if(fx)fx.reaction=name;
   }
   function proc(g,e,id,scale,name,color,{radius=0,max=0}={}){
     if(!active(g,e)||e.reactionGate>0||!owned(g.player,id))return false;
@@ -55,7 +55,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
       if(id==='glacier'&&e.conductiveTime>0&&owned(p,'lightning')&&proc(g,e,id,.45,'Cryo-Conduction','#b8efff',{radius:80,max:2}))consume(e,'conductiveStacks','conductiveTime');
     }else if(id==='meteor'){
       if(e.riftMark>0&&owned(p,'rift')&&proc(g,e,id,.9,'Singularity Impact','#ffc69a',{radius:90,max:4}))e.riftMark=0;
-      else if(e.lunarTime>0&&owned(p,'orbit')&&proc(g,e,id,.55,'Searing Moon','#ffc69a'))consume(e,'lunarStacks','lunarTime');
+      else if(e.lunarTime>0&&owned(p,'orbit')&&proc(g,e,id,.55,'Searing Moon','#ffc69a')){consume(e,'lunarStacks','lunarTime');if(e.alive)N.applyBurn(e,1.5,p.damage*.1,'meteor');}
     }else if(id==='lance'){
       e.soulScar=3;if(p.evolved(id)&&e.arcaneStacks>=2&&owned(p,'bolt')&&proc(g,e,id,.5,'Soul Echo','#ddbdff',{radius:75,max:2}))consume(e,'arcaneStacks','arcaneTime');
     }else if(id==='thorn'){
@@ -73,10 +73,21 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
       if((e.lunarTime>0&&owned(p,'orbit')||e.soulScar>0&&owned(p,'lance'))&&proc(g,e,id,.65,'Lunar Finisher','#e9c7e8')){consume(e,'lunarStacks','lunarTime');e.soulScar=0;}
     }else if(id==='soulstorm'&&e.soulScar>0&&owned(p,'lance')&&proc(g,e,id,.55,'Soul Fracture','#e4b8e8'))e.soulScar=0;
   }
+  // A single deterministic network plan is shared by gameplay and rendering.
+  // Only the nearest 24 live sigils can form at most six edges, independently of rank or graphics quality.
+  function briarLinks(areas,p,dt=0){
+    const nearby=areas.filter(a=>a.kind==='thorn'&&a.evolved&&a.age+dt>=a.delay&&a.age+dt<a.delay+a.duration).sort((a,b)=>N.dist2(a,p)-N.dist2(b,p)||a.x-b.x||a.y-b.y||a.age-b.age).slice(0,24);
+    const links=new Map();let count=0;
+    for(let i=0;i<nearby.length&&count<6;i++)for(let j=i+1;j<nearby.length&&count<6;j++){
+      const a=nearby[i],b=nearby[j];if(N.dist2(a,b)>=Math.min(220,a.radius+b.radius)**2)continue;
+      if((links.get(a)?.length||0)>=2||(links.get(b)?.length||0)>=2)continue;
+      if(!links.has(a))links.set(a,[]);if(!links.has(b))links.set(b,[]);links.get(a).push(b);links.get(b).push(a);count++;
+    }return links;
+  }
   function tick(e,dt){
     for(const k of timers)e[k]=Math.max(0,(e[k]||0)-dt);
     for(const [count,time] of [['arcaneStacks','arcaneTime'],['conductiveStacks','conductiveTime'],['lunarStacks','lunarTime'],['iceStacks','iceTime']])if(!e[time])e[count]=0;
   }
   function valid(e){return Object.entries(limits).every(([k,v])=>e[k]===undefined||Number.isFinite(e[k])&&e[k]>=0&&e[k]<=v&&(!stacks.includes(k)||Number.isInteger(e[k])));}
-  N.SpellReactions={limits,names,fields:Object.keys(limits),hit,lunar,searing,tick,valid,near,proc,init(e){for(const k of Object.keys(limits))e[k]=0;}};
+  N.SpellReactions={limits,names,fields:Object.keys(limits),hit,lunar,searing,tick,valid,near,proc,briarLinks,init(e){for(const k of Object.keys(limits))e[k]=0;}};
 })();

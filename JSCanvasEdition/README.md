@@ -242,3 +242,7 @@ The title screen links to this version's source and copyright/warranty notice. I
 - **Prompter (JSCanvasEdition):** [@oustxr](https://github.com/oustxr)
 
 Copyright (C) 2026 Javanshir Gurbanzade. Distributed without warranty; see [NOTICE](NOTICE).
+
+## Spell reactions
+
+See [Spell reactions and field mechanics](docs/SPELL_REACTIONS.md) for the status, evolution, cooldown, visual-budget and checkpoint rules.

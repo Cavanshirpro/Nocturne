@@ -86,7 +86,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     }
     spellHit(enemy,multiplier,source){const p=this.game.player,roll=N.critRoll(p);enemy.hit(p.damage*multiplier*roll.multiplier,roll.crit,0,0,source);}
     effect(kind,x,y,x2,y2,radius,color,duration=.32){
-      const e=this.effects.acquire();if(e)Object.assign(e,{kind,x,y,x2,y2,radius,color,life:duration,total:duration,seed:N.fxRand(0,Math.PI*2)});
+      const e=this.effects.acquire();if(e)Object.assign(e,{kind,x,y,x2,y2,radius,color,life:duration,total:duration,seed:N.fxRand(0,Math.PI*2),reaction:null});return e;
     }
     lunarEffect(kind,x,y,x2,y2,radius,color,duration){
       const active=this.effects.active;
@@ -225,7 +225,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     persistentField(kind,x,y,radius,duration,damage,rank,weight){
       const list=this.areas.active.filter(a=>a.kind===kind&&a.age<a.delay+a.duration);
       const overlap=list.find(a=>N.dist2(a,{x,y})<Math.min(a.radius,radius)**2*.25);
-      if(overlap){overlap.duration=Math.max(overlap.duration,overlap.age+duration);overlap.damage=Math.max(overlap.damage,damage);overlap.weight=Math.max(overlap.weight,weight);overlap.radius=Math.max(overlap.radius,radius);return overlap;}
+      if(overlap){overlap.duration=Math.max(overlap.duration-overlap.age,duration);overlap.age=0;overlap.damage=Math.max(overlap.damage,damage);overlap.weight=Math.max(overlap.weight,weight);overlap.radius=Math.max(overlap.radius,radius);return overlap;}
       if(list.length>=6)return null;
       return this.addArea(kind,x,y,radius,0,duration,damage,rank,true,weight);
     }
@@ -265,7 +265,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       }
     }
     updateAreas(dt){
-      const p=this.game.player;
+      const p=this.game.player,links=N.SpellReactions.briarLinks(this.areas.active,p,dt);
       for(let i=this.areas.active.length-1;i>=0;i--){
         const a=this.areas.active[i];a.age+=dt;
         if(a.kind==='meteor'){this.updateMeteor(a);if(a.age>=a.delay+a.duration){
@@ -282,7 +282,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         }
         const expires=a.age>=a.delay+a.duration,pulse=a.tick<=0,final=expires&&a.kind==='rift'&&a.evolved;
         this.game.hash.query(a.x-a.radius-70,a.y-a.radius-70,a.x+a.radius+70,a.y+a.radius+70,this.areaCandidates);
-        const linked=a.kind==='thorn'&&a.evolved&&pulse?this.areas.active.find(f=>f!==a&&f.kind==='thorn'&&f.evolved&&f.age>=f.delay&&f.age<f.delay+f.duration&&N.dist2(f,a)<(Math.min(220,a.radius+f.radius))**2):null;
+        const linked=a.kind==='thorn'&&pulse?links.get(a):null;
         for(const e of this.areaCandidates){
           if(!e.alive||e.spawnDelay>0||N.dist2(e,a)>(a.radius+e.radius)**2)continue;
           if(a.kind==='rift'&&!e.frozen){const d=Math.hypot(a.x-e.x,a.y-e.y)||1,pull=Math.min(d,(e.boss?15+a.rank*.6:90+a.rank*4)*dt);e.x+=(a.x-e.x)/d*pull;e.y+=(a.y-e.y)/d*pull;}
@@ -290,7 +290,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
           if(a.damage>0){const roll=N.critRoll(p);e.hit((a.damage*(final?2.3:1))*a.weight*roll.multiplier,roll.crit,0,0,a.kind);}
           if(a.kind==='thorn'||a.kind==='veil')e.slow=Math.max(e.slow,1.2);
           if(a.kind==='thorn'&&a.evolved&&a.pulses===0){e.frozen=Math.max(e.frozen,e.boss?.04:.25);e.rooted=Math.max(e.rooted,e.boss?.12:.65);}
-          if(linked&&e.alive&&!e.briarGate&&N.dist2(e,linked)<(linked.radius+e.radius)**2){e.briarGate=.65;e.rooted=Math.max(e.rooted,e.boss?.12:.7);e.hit(a.damage*a.weight*.35,false,0,0,'thorn',true);}
+          if(linked&&e.alive&&!e.briarGate&&linked.some(f=>N.dist2(e,f)<(f.radius+e.radius)**2)){e.briarGate=.65;e.rooted=Math.max(e.rooted,e.boss?.12:.7);e.hit(a.damage*a.weight*.35,false,0,0,'thorn',true);}
         }
         if(pulse){a.tick=a.kind==='thorn'?.65:.5;a.pulses++;}
         if(expires){if(final)this.effect('solarShock',a.x,a.y,0,0,a.radius,'#b9a4ec',.35);this.areas.release(i);}

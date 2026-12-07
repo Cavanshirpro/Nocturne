@@ -107,8 +107,8 @@ function hostile(c,g,h,label){
 function draw(g,c){
  const groups=plan(g),busy=g.combat.areas.active.length>16||g.quality==='low',seen=new Set(),allyLabels=new Set();
  for(const item of [...groups].sort((a,b)=>a.score-b.score))if(!seen.has(item.area.kind)&&seen.size<3){seen.add(item.area.kind);allyLabels.add(item);}
- const briars=groups.map(x=>x.area).filter(a=>a.kind==='thorn'&&a.evolved&&phase(a)==='active');let links=0;c.save();c.strokeStyle='#8fcd9e88';c.lineWidth=1.5;c.setLineDash([3,5]);
- for(let i=0;i<briars.length&&links<4;i++)for(let j=i+1;j<briars.length&&links<4;j++){const a=briars[i],b=briars[j];if(N.dist2(a,b)>=Math.min(220,a.radius+b.radius)**2)continue;c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();links++;}c.restore();
+ const network=N.SpellReactions.briarLinks(g.combat.areas.active,g.player),drawn=new Set();c.save();c.strokeStyle='#8fcd9e88';c.lineWidth=1.5;c.setLineDash([3,5]);
+ for(const [a,neighbors] of network){for(const b of neighbors){if(drawn.has(b)||!g.visible(a.x,a.y,a.radius)&&!g.visible(b.x,b.y,b.radius))continue;c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();}drawn.add(a);}c.restore();
  for(const item of groups)allied(c,g,item.area,item.sampled?0:item.count,busy,allyLabels.has(item));
  const hazards=g.combat.hazards.active.filter(h=>phase(h)!=='expired'&&g.visible(h.x,h.y,h.radius));
  const labels=new Set([...hazards].sort((a,b)=>(contains(a,g.player)?-1:1)-(contains(b,g.player)?-1:1)||Math.hypot(a.x-g.player.x,a.y-g.player.y)-Math.hypot(b.x-g.player.x,b.y-g.player.y)).slice(0,2));
