@@ -94,3 +94,38 @@ test('contact cues stay bounded without dropping actual slows',()=>{
   assert.ok(g.combat.effects.active.filter(e=>e.kind==='wispContact').length<=8);
   for(const quality of ['low','high']){g.quality=quality;g.reducedMotion=quality==='low';g.draw();}
 });
+
+test('Lunar Focus requires Moon Wisps, selects cursor target and cycles targets while held',()=>{
+ const {N,g}=setup(),p=g.player,a=g.abilities;
+ p.weapons.orbit=0;assert.equal(a.select('lunarFocus'),false);p.weapons.orbit=1;
+ a.cycle();assert.equal(p.progress.special,'lunarFocus');
+ const left=foe(N,g,-150),right=foe(N,g,200);
+ g.input.aim={active:true,x:g.width/2+200*g.zoom,y:g.height/2-30*g.zoom};
+ assert.ok(a.begin());assert.equal(a.focusTarget,right);a.cycle();assert.equal(a.focusTarget,left);
+ a.update(.2);assert.equal(a.focusTarget,left);a.cancel();assert.equal(a.focusTarget,null);
+});
+test('Lunar Focus changes real origins, fires every wisp at one target, and shares recovery',()=>{
+ const {N,g}=setup(4),p=g.player,a=g.abilities,e=foe(N,g,220),other=foe(N,g,110,100);
+ g.input.aim={active:true,x:g.width/2+220*g.zoom,y:g.height/2-30*g.zoom};
+ assert.ok(a.select('lunarFocus'));const normal=N.Orbitals.wispOrigin(p,0,5);
+ assert.ok(a.begin());a.update(1.2);assert.notDeepEqual(N.Orbitals.wispOrigin(p,0,5),normal);
+ assert.ok(a.release());assert.equal(g.combat.focusShots.active.length,5);
+ assert.ok(g.combat.focusShots.active.every(b=>b.targetId===e.id));assert.equal(e.hp,e.maxHp);
+ assert.ok(p.progress.specialRemaining>0);assert.ok(a.select('slash'));assert.equal(a.begin(),false);
+ for(let i=0;i<60;i++)g.combat.updateFocusShots(1/60);
+ assert.ok(e.hp<e.maxHp);assert.equal(other.hp,other.maxHp);assert.equal(g.combat.focusShots.active.length,0);
+});
+test('focus projectiles persist across exact snapshots and old arsenal saves load',()=>{
+ const {N,g,create}=setup(),e=foe(N,g,220),a=g.abilities;
+ a.select('lunarFocus');assert.ok(a.begin());assert.ok(a.release());g.checkpoint('wave');
+ const restored=create();assert.ok(restored.continueRun());assert.equal(restored.combat.focusShots.active.length,2);
+ assert.equal(restored.player.progress.special,'lunarFocus');
+ const w=N.captureWorld(g);w.focusShots[0].targetId=99999;assert.equal(N.validWorld(w),false);
+ const checkpoint=g.save.data.checkpoint;delete checkpoint.player.progress.arsenal.lunarFocus;assert.ok(g.save.validCheckpoint(checkpoint));
+});
+test('empty focus release is free, silence cancels and reduced motion keeps targeting',()=>{
+ const {N,g}=setup(),a=g.abilities,p=g.player;
+ a.select('lunarFocus');assert.ok(a.begin());assert.equal(a.release(),false);assert.equal(p.progress.specialRemaining,0);
+ const e=foe(N,g,220);g.reducedMotion=true;g.shake=0;assert.ok(a.begin());a.update(1.2);assert.equal(a.focusTarget,e);assert.equal(g.shake,0);
+ p.progress.silenceTime=1;assert.equal(a.release(),false);assert.equal(g.combat.focusShots.active.length,0);
+});

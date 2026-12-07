@@ -165,7 +165,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       const power=p.damage*N.lunarFocusPower(p,charge)/count,evolved=p.evolved('orbit');
       for(let i=0;i<count;i++){
         const o=N.Orbitals.wispOrigin(p,i,count),roll=N.critRoll(p),b=this.focusShots.acquire();
-        Object.assign(b,{x:o.x,y:o.y,x2:o.x,y2:o.y,targetId:target.id,delay:i*.18/Math.max(1,count-1),life:1.65,damage:power*roll.multiplier,crit:roll.crit,evolved,last:i===count-1});
+        Object.assign(b,{x:o.x,y:o.y,x2:o.x,y2:o.y,targetId:target.id,delay:i*.18/Math.max(1,count-1),life:1.65,damage:power*roll.multiplier,crit:roll.crit,evolved,burst:power*count*.18,last:i===count-1});
       }
       return true;
     }
@@ -182,9 +182,9 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         if(len<=speed*travel+e.radius){
           e.hit(b.damage,b.crit,0,0,'lunarFocus');this.markWisp(e,e.boss?.18:.8);
           if(b.evolved&&e.alive)N.applyBurn(e,3,p.damage*.2,'orbit');
-          if(b.last||!e.alive||!active.some(other=>other!==b&&other.targetId===b.targetId)){
+          if(!e.alive||!active.some(other=>other!==b&&other.targetId===b.targetId)){
             this.lunarEffect('lunarFocusImpact',e.x,e.y-12,0,0,Math.min(65,e.radius+30),b.evolved?'#f1b075':'#e7dfff',.65);
-            if(b.evolved&&e.alive)e.hit(b.damage*Math.min(8,1+p.weapons.orbit)*.35,false,0,0,'lunarFocus',true);
+            if(b.evolved&&e.alive)e.hit(b.burst,false,0,0,'lunarFocus',true);
             if(!g.reducedMotion){g.shake=Math.max(g.shake,7);g.hitStop=Math.max(g.hitStop,.025);}
           }
           this.focusShots.release(i);
@@ -480,6 +480,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         }
         c.globalAlpha=1;N.Appearance.projectile(c,b,this.game);
       }
+      for(const b of this.focusShots.active)if(this.game.visible(b.x,b.y,40))N.Presentation.lunarFocusShot(c,b,this.game);
       const rapid=this.rapidVisuals();c.save();c.globalCompositeOperation='source-over';
       for(const b of rapid.shots){
         if(rapid.trails&&b.trailCount){const speed=Math.hypot(b.vx,b.vy)||1;c.globalAlpha=.25;c.strokeStyle=b.color;c.lineWidth=1;c.beginPath();c.moveTo(b.x,b.y);c.lineTo(b.x-b.vx/speed*7,b.y-b.vy/speed*7);c.stroke();}

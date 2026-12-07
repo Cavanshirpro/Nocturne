@@ -35,7 +35,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       return g.enemies.filter(e=>this.focusValid(e)).map(e=>({e,score:score(e)})).sort((a,b)=>a.score-b.score||a.e.id-b.e.id);
     }
     refreshFocus(force=false){
-      const a=this.aim(),moved=!this.focusAim||Math.hypot(a.x-this.focusAim.x,a.y-this.focusAim.y)>24/Math.max(.1,this.game.zoom);
+      const a=this.game.input.aim?.active?{...this.game.input.aim}:this.aim(),moved=!this.focusAim||Math.hypot(a.x-this.focusAim.x,a.y-this.focusAim.y)>18;
       if(moved){this.focusAim=a;this.focusManual=false;}
       const candidates=this.focusCandidates(),best=candidates[0],old=candidates.find(c=>c.e===this.focusTarget);
       if(!old||force||!this.focusManual&&moved&&best&&best.score+18<old.score)this.focusTarget=best?.e||null;
@@ -55,7 +55,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       if(this.focusing()){
         const candidates=this.focusCandidates();if(!candidates.length)return;
         this.focusTarget=candidates[(candidates.findIndex(c=>c.e===this.focusTarget)+1)%candidates.length].e;
-        this.focusManual=true;this.focusAim=this.aim();return;
+        this.focusManual=true;this.focusAim=this.game.input.aim?.active?{...this.game.input.aim}:this.aim();return;
       }
       const ids=Object.keys(N.SPECIALS).filter(id=>N.canSelectSpecial(p,id));p.progress.special=ids[(ids.indexOf(p.progress.special)+1)%ids.length];this.cancel();this.game.ui.toast(N.SPECIALS[p.progress.special].name);
     }

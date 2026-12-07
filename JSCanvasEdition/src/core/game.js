@@ -296,7 +296,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       for(const e of this.enemies) if(e.alive && this.visible(e.x,e.y,e.boss?250:120)) list.push(e);
       this.gatherLandmarks(list);list.push(this.player);list.sort((a,b)=>a.y-b.y);
       for(const entity of list) entity.draw(c);N.drawAscensionIdentity(c,this.player);
-      this.combat.draw(c);N.drawVitality(this.player,c);N.Fields.foreground(this,c);
+      this.combat.draw(c);N.drawVitality(this.player,c);N.Fields.foreground(this,c);N.Presentation.lunarFocus(c,this);
       c.restore();
       if(this.hurtFlash>0&&!this.reducedMotion){c.fillStyle=`rgba(160,65,57,${this.hurtFlash*.16})`;c.fillRect(0,0,this.width,this.height);}
       // Soft illumination follows the screen center, leaving UI legible.

@@ -22,15 +22,39 @@ function crescent(c,r,color){
  c.fillStyle=color;c.beginPath();c.arc(0,0,r,-1.15,1.15);c.quadraticCurveTo(-r*.72,0,r*Math.cos(-1.15),r*Math.sin(-1.15));c.closePath();c.fill();
 }
 function lunarOrbit(c,p,r,combat){
- const active=combat.canUseWisps(),ward=active&&!p.ascension.pendingTrial&&!(p.progress.aegisTime>0&&p.progress.aegis>0);
+ const active=combat.canUseWisps()&&!p.game.abilities.focusing(),ward=active&&!p.ascension.pendingTrial&&!(p.progress.aegisTime>0&&p.progress.aegis>0);
  const charge=1-N.clamp(combat.spellTimers.wispWard/N.wispWardInterval(p.weapons.orbit),0,1),strike=1-N.clamp(combat.spellTimers.wispStrike/N.wispInterval(p),0,1);
  c.save();c.globalCompositeOperation='source-over';c.translate(p.x,p.y-12);
- c.strokeStyle=active?'#a78cdb66':'#877d8e44';c.lineWidth=1.2;c.beginPath();c.ellipse(0,0,r,r*.78,0,0,TAU);c.stroke();
+ c.strokeStyle=p.game.abilities.focusing()?'#c9b8f5aa':active?'#a78cdb66':'#877d8e44';c.lineWidth=1.2;c.beginPath();c.ellipse(0,0,r,r*.78,0,0,TAU);c.stroke();
  if(active&&strike>0){c.strokeStyle='#c9b8f599';c.lineWidth=2;c.beginPath();c.ellipse(0,0,r,r*.78,0,-Math.PI/2,-Math.PI/2+strike*TAU);c.stroke();}
  if(ward&&charge>0){c.strokeStyle=charge>=1?'#b9edee':'#77acb388';c.lineWidth=charge>=1?2:1.3;
   for(let i=0;i<4;i++){const start=i*TAU/4-.32;c.beginPath();c.arc(0,0,24,start,start+.64*charge);c.stroke();}
  }
  c.restore();
+}
+function lunarFocus(c,g){
+ const p=g.player,a=g.abilities;if(!a.focusing())return;
+ const e=a.focusTarget,t=N.clamp(a.charge/1.2,0,1),time=g.reducedMotion?0:g.time;
+ c.save();c.globalCompositeOperation='source-over';
+ if(!e){c.strokeStyle='#c9b8f5aa';c.lineWidth=1.5;c.beginPath();c.arc(p.x,p.y,N.lunarFocusRange(p),0,TAU);c.stroke();c.restore();return;}
+ const color=p.evolved('orbit')?'#ffce95':'#e2d4ff',x=e.x,y=e.y-30*Math.min(2,e.scale||1),r=Math.max(26,e.radius+17)+(1-t)*10;
+ // A stable, high-contrast lock reticle survives crowded scenes and camera shake.
+ c.translate(x,y);c.strokeStyle='#151521';c.lineWidth=6;c.beginPath();c.arc(0,0,r,0,TAU);c.stroke();
+ c.strokeStyle=color;c.lineWidth=2;c.beginPath();c.arc(0,0,r,0,TAU);c.stroke();
+ c.lineWidth=3;for(let i=0;i<4;i++){const q=i*TAU/4+time*.4;c.beginPath();c.arc(0,0,r+7,q-.28,q+.28);c.stroke();}
+ c.strokeStyle='#f3eeff';c.lineWidth=3;c.beginPath();c.arc(0,0,r+12,-Math.PI/2,-Math.PI/2+TAU*t);c.stroke();
+ c.textAlign='center';c.font='bold 11px Arial';c.fillStyle=color;c.strokeStyle='#11131c';c.lineWidth=4;
+ const label=t>=1?'FULL LOCK · RELEASE':'LUNAR LOCK · '+Math.floor(t*100)+'%';
+ c.strokeText(label,0,-r-19);c.fillText(label,0,-r-19);
+ c.translate(0,r+24);c.fillStyle='#191822';c.fillRect(-45,-3,90,5);c.fillStyle=color;c.fillRect(-45,-3,90*t,5);c.restore();
+}
+function lunarFocusShot(c,b,g){
+ c.save();c.globalCompositeOperation='source-over';c.translate(b.x,b.y);
+ const dx=b.x-b.x2,dy=b.y-b.y2,angle=Math.atan2(dy,dx),col=b.evolved?'#ffbe80':'#d4bfff';
+ c.rotate(angle);if(b.delay>0){crescent(c,6,col);c.restore();return;}
+ const tail=Math.min(31,Math.max(13,Math.hypot(dx,dy)*2));
+ c.fillStyle=b.evolved?'#e79a6466':'#9b79ea66';c.beginPath();c.moveTo(8,0);c.quadraticCurveTo(-8,-7,-tail,0);c.quadraticCurveTo(-8,7,8,0);c.fill();
+ crescent(c,9,col);crescent(c,5,'#fff5ff');c.restore();
 }
 function lunarMark(c,e){
  if(!(e.lunarMark>0))return;
@@ -52,13 +76,23 @@ function effect(c,e,g){
   c.save();c.globalCompositeOperation='source-over';c.strokeStyle=e.color;c.lineWidth=1.5;c.globalAlpha=(1-t)*.75;const r=e.radius*(still?.7:.3+.7*t);c.beginPath();c.arc(e.x,e.y,r,0,TAU);c.stroke();
   c.translate(e.x,e.y);c.beginPath();if(e.reaction==='Cryo-Conduction'||e.reaction==='Overload'){c.moveTo(-r*.5,-r*.45);c.lineTo(r*.12,-r*.12);c.lineTo(-r*.16,r*.12);c.lineTo(r*.5,r*.45);}else if(e.reaction==='Moonburst'||e.reaction==='Searing Moon'){c.arc(0,0,r*.45,-1.3,1.3);c.quadraticCurveTo(-r*.32,0,r*.45*Math.cos(-1.3),r*.45*Math.sin(-1.3));}else if(e.reaction==='Singularity Impact'){c.arc(0,0,r*.48,0,Math.PI*1.65);c.moveTo(r*.22,0);c.arc(0,0,r*.22,0,Math.PI*1.5);}else{for(let i=0;i<4;i++){const a=i*TAU/4;c.moveTo(Math.cos(a)*r*.22,Math.sin(a)*r*.22);c.lineTo(Math.cos(a)*r*.63,Math.sin(a)*r*.63);}}c.stroke();c.restore();return true;
  }
+ if(e.kind==='lunarFocusImpact'){
+  const q=still?1:t,r=e.radius;
+  c.save();c.globalCompositeOperation='source-over';c.translate(e.x,e.y);
+  c.globalAlpha=(1-t)*.9;c.strokeStyle=e.color;c.lineWidth=3;
+  c.beginPath();c.arc(0,0,Math.max(8,r*(.35+q*.65)),0,TAU);c.stroke();
+  c.lineWidth=1.6;for(let i=0;i<6;i++){const a=i*TAU/6;c.beginPath();c.arc(0,0,r*(.6+q*.5),a-.2,a+.2);c.stroke();}
+  if(t<.4){c.globalAlpha=(1-t/.4)*.75;c.rotate(-Math.PI/2);crescent(c,r*.6,e.color);}
+  c.restore();return true;
+ }
  if(e.kind==='wispStrike'||e.kind==='cinder'){
   const ember=e.kind==='cinder',dx=e.x2-e.x,dy=e.y2-e.y,len=Math.hypot(dx,dy)||1,bend=Math.min(32,len*.2),cx=(e.x+e.x2)/2-dy/len*bend,cy=(e.y+e.y2)/2+dx/len*bend;
   c.save();c.globalCompositeOperation='source-over';c.globalAlpha=Math.min(1,(1-t)*2.5);
-  c.strokeStyle=ember?'#f0a16b88':'#9d83e3aa';c.lineWidth=low?3:5;c.beginPath();c.moveTo(e.x,e.y);c.quadraticCurveTo(cx,cy,e.x2,e.y2);c.stroke();
-  c.strokeStyle=ember?'#ffe0a7':'#ece4ff';c.lineWidth=1.5;c.stroke();
+  c.strokeStyle=ember?'#f0a16b88':'#9d83e3aa';c.lineWidth=low?4:7;c.beginPath();c.moveTo(e.x,e.y);c.quadraticCurveTo(cx,cy,e.x2,e.y2);c.stroke();
+  c.strokeStyle=ember?'#ffe0a7':'#ece4ff';c.lineWidth=2.2;c.stroke();
+  if(!low&&!still){c.strokeStyle=ember?'#d18b5066':'#b699ff66';c.lineWidth=1;c.beginPath();c.moveTo(e.x,e.y);c.quadraticCurveTo(cx-dy/len*7,cy+dx/len*7,e.x2,e.y2);c.stroke();}
   const hunt=!ember&&(g.player.weapons.orbit>=8||g.player.progress.mastery.orbit>=4),q=still?1:hunt?(t<.55?t/.55:Math.max(0,(1-t)/.45)):Math.min(1,t*2.5),x=(1-q)**2*e.x+2*(1-q)*q*cx+q*q*e.x2,y=(1-q)**2*e.y+2*(1-q)*q*cy+q*q*e.y2;
-  c.save();c.translate(x,y);c.rotate(Math.atan2(dy,dx));crescent(c,ember?8:10,ember?'#ffc589':'#e7dfff');c.restore();
+  c.save();c.translate(x,y);c.rotate(Math.atan2(dy,dx));crescent(c,ember?11:13,ember?'#ffc589':'#e7dfff');crescent(c,5,'#fff5ff');c.restore();
   c.translate(e.x2,e.y2);c.rotate(Math.atan2(dy,dx));c.strokeStyle=ember?'#ffb477':'#d6c5ff';c.lineWidth=2;
   c.beginPath();c.arc(0,0,Math.max(8,e.radius*(still?.65:.5+t*.5)),-1.25,1.25);c.stroke();
   if(ember){c.fillStyle='#ffe0a7';for(let i=-1;i<=1;i++)c.fillRect(i*5,-4-(still?0:t*10),2,5);}
@@ -103,5 +137,5 @@ function form(c,p){
  const age=time-entry.time;if(p.game.reducedMotion||entry.time<0||age<0||age>.36)return;
  c.save();c.globalAlpha*=1-age/.36;c.strokeStyle=active?'#e3a0c8':'#c6b2e1';c.lineWidth=1.4;for(let i=0;i<6;i++){const a=i*TAU/6,rr=20+age*34;c.beginPath();c.moveTo(p.x+Math.cos(a)*rr,p.y-40+Math.sin(a)*rr*.6);c.lineTo(p.x+Math.cos(a)*(rr+5),p.y-40+Math.sin(a)*(rr+5)*.6);c.stroke();}c.restore();
 }
-N.Presentation={projectile,effect,boss,form,lunarMark,lunarOrbit,spellMarks};N.Appearance.projectile=projectile;
+N.Presentation={projectile,effect,boss,form,lunarMark,lunarOrbit,spellMarks,lunarFocus,lunarFocusShot};N.Appearance.projectile=projectile;
 })();

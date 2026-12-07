@@ -70,3 +70,7 @@ Run `node tests/run.mjs` for the Moon Wisps and Cinder Halo regressions.
 ### Lunar combat readability
 
 Lavender crescents and enemy foot marks identify actual lunar strikes and contact slows; cyan segmented ward arcs and a repulsion wave identify a successful interception. Repulsion damages and pushes up to six nearby enemies using one shared rank-scaled damage budget. Bosses retain reduced knockback. The spell belt displays separate lavender strike and cyan ward recovery strips. The renderer uses bounded contact sparks and prioritizes strike/ward cues over generic cosmetic effects when the pool is full. The lunar slow marker is saved as an optional bounded enemy field; older saves remain valid.
+
+### Lunar Focus (directed ritual)
+
+Learn Moon Wisps to unlock Lunar Focus in the Z ritual cycle and Grimoire. Hold RMB to select the enemy closest to the cursor within the visible targeting range, move the cursor deliberately to switch, or press Z while holding to cycle valid targets. The target remains locked while the cursor is stationary; a lost target is replaced when possible. Wisps reorganize into a crescent, suppress their automatic attacks and ward while aiming, and fire one real homing bolt per visible Wisp on release. Full charge takes 1.2 seconds. Cinder Halo adds ignition and a final impact. Shared special recovery prevents ritual switching exploits. In-flight bolts are bounded to 32, retain their target across saves, and cannot damage unrelated enemies. Reduced Motion disables camera shake; the reticle remains readable.
