@@ -93,7 +93,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       if(kind==='wispContact'&&active.filter(e=>e.kind===kind).length>=8)return;
       let e=this.effects.acquire();
       if(!e&&kind!=='wispContact'){
-        const score=k=>k==='lunarFocusImpact'?4:k==='wispWard'||k==='wispPulse'?3:k==='wispStrike'||k==='cinder'||k==='trialFocusBolt'?2:k==='wispContact'?1:0;
+        const score=k=>['lunarFocusImpact','cinderNova','phaseFull','phaseWaning'].includes(k)?4:['wispWard','wispPulse','cinderWard'].includes(k)?3:['wispStrike','cinder','phaseChain','trialFocusBolt'].includes(k)?2:k==='wispContact'?1:0;
         const wanted=score(kind);let index=-1,priority=Infinity,life=Infinity;
         for(let i=0;i<active.length;i++){const p=score(active[i].kind);if(p<wanted&&(p<priority||p===priority&&active[i].life<life)){index=i;priority=p;life=active[i].life;}}
         if(index>=0){this.effects.release(index);e=this.effects.acquire();}
@@ -159,6 +159,44 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       const g=this.game,p=g.player;
       return g.state==='playing'&&p.weapons.orbit>0&&p.progress.silenceTime<=0&&(!N.WaveCycle.preparing(g)||N.AscensionWar.active(g));
     }
+    lunarNearby(center,radius,max,excluded=null){
+      const g=this.game;return g.enemies.filter(e=>e!==center&&e.alive&&e.spawnDelay<=0&&(!excluded||!excluded.has(e.id))&&N.dist2(e,center)<=radius*radius)
+        .sort((a,b)=>N.dist2(a,center)-N.dist2(b,center)||a.id-b.id).slice(0,max);
+    }
+    phaseImpact(e,phase,damage,source='orbit',excluded=null){
+      if(phase.id==='new')return;
+      const g=this.game,p=g.player;
+      if(phase.id==='waning'){
+        if(e.alive){e.slow=Math.max(e.slow,e.boss?.25:1.5);if(source==='lunarFocus')e.frozen=Math.max(e.frozen,e.boss?.08:.65);}
+        if(source==='lunarFocus')this.lunarEffect('phaseWaning',e.x,e.y-12,0,0,65,phase.color,.55);
+        return;
+      }
+      const chain=phase.id==='waxing',radius=chain?100:Math.min(125,68+4*Math.sqrt(p.weapons.orbit)),max=chain?(source==='lunarFocus'?3:1):4;
+      const nearby=this.lunarNearby(e,radius,max,excluded);
+      if(!chain)this.lunarEffect('phaseFull',e.x,e.y-12,0,0,radius,phase.color,.46);
+      for(const target of nearby){
+        if(chain)this.lunarEffect('phaseChain',e.x,e.y-12,target.x,target.y-12,10,phase.color,.38);
+        target.hit(damage*(chain?.4:.28)/nearby.length,false,0,0,source,true);
+        if(target.alive)target.slow=Math.max(target.slow,target.boss?.12:.55);
+        excluded?.add(target.id);
+      }
+    }
+    cinderBrand(e,force=false,budget=0,source='orbit'){
+      if(!e.alive||!this.game.player.evolved('orbit'))return false;
+      const p=this.game.player,B=N.CINDER_BRAND;
+      if(!force&&e.cinderBrandGate>0)return false;
+      e.cinderBrandGate=B.gate;e.cinderBrandTime=B.duration;e.cinderBrand=Math.min(B.stacks,(e.cinderBrand||0)+1);
+      if(!force&&e.cinderBrand<B.stacks)return false;
+      e.cinderBrand=e.cinderBrandTime=0;
+      this.cinderNova(e,budget||p.damage*(B.damage+B.perRank*p.weapons.orbit)*N.wispPower(p.weapons.orbit),source);
+      return true;
+    }
+    cinderNova(center,budget,source='orbit'){
+      const p=this.game.player,r=N.cinderBurstRadius(p.weapons.orbit),near=this.lunarNearby(center,r,N.CINDER_BRAND.maxTargets);
+      this.lunarEffect('cinderNova',center.x,center.y-12,0,0,r,'#ffc078',.65);
+      if(center.alive)center.hit(budget,false,0,0,source,true);
+      for(const e of near){e.hit(budget*.6/near.length,false,0,0,source,true);if(e.alive)N.applyBurn(e,2,budget*.08,'orbit');}
+    }
     trialFocusVolley(target,charge){
       const p=this.game.player,wisps=Math.min(32,1+p.weapons.orbit),count=Math.min(8,wisps),color=p.evolved('orbit')?'#f1b075':'#d4bfff';
       for(let i=0;i<count;i++){const o=N.Orbitals.wispOrigin(p,Math.floor(i*wisps/count),wisps);this.lunarEffect('trialFocusBolt',o.x,o.y,target.x,target.y,8,color,.28+i*.018);}
@@ -167,10 +205,10 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     launchFocus(target,charge){
       const g=this.game,p=g.player,count=Math.min(32,1+p.weapons.orbit);
       if(this.focusShots.active.length||!target?.alive||!p.weapons.orbit)return false;
-      const power=p.damage*N.lunarFocusPower(p,charge)/count,evolved=p.evolved('orbit');
+      const power=p.damage*N.lunarFocusPower(p,charge)/count,evolved=p.evolved('orbit'),phase=N.moonPhasesUnlocked(p)?N.moonPhase(p).id:'base';
       for(let i=0;i<count;i++){
         const o=N.Orbitals.wispOrigin(p,i,count),roll=N.critRoll(p),b=this.focusShots.acquire();
-        Object.assign(b,{x:o.x,y:o.y,x2:o.x,y2:o.y,targetId:target.id,delay:i*.18/Math.max(1,count-1),life:1.65,damage:power*roll.multiplier,crit:roll.crit,evolved,burst:power*count*.18,last:i===count-1});
+        Object.assign(b,{x:o.x,y:o.y,x2:o.x,y2:o.y,targetId:target.id,delay:i*.18/Math.max(1,count-1),life:1.65,damage:power*roll.multiplier,crit:roll.crit,evolved,burst:power*count*.18,phase,charged:charge>=.95,last:i===count-1});
       }
       return true;
     }
@@ -182,14 +220,18 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         if(!e?.alive||b.life<=0){this.focusShots.release(i);continue;}
         const step=Math.min(dt,b.life),wait=Math.min(step,b.delay);b.delay-=wait;b.life-=step;
         const travel=step-wait;if(travel<=0)continue;
-        const dx=e.x-b.x,dy=e.y-12-b.y,len=Math.hypot(dx,dy),speed=950;
+        const dx=e.x-b.x,dy=e.y-12-b.y,len=Math.hypot(dx,dy),speed=b.phase==='new'?1140:950;
         b.x2=b.x;b.y2=b.y;
         if(len<=speed*travel+e.radius){
           e.hit(b.damage,b.crit,0,0,'lunarFocus');this.markWisp(e,e.boss?.18:.8);
           if(b.evolved&&e.alive)N.applyBurn(e,3,p.damage*.2,'orbit');
           if(!e.alive||!active.some(other=>other!==b&&other.targetId===b.targetId)){
             this.lunarEffect('lunarFocusImpact',e.x,e.y-12,0,0,Math.min(65,e.radius+30),b.evolved?'#f1b075':'#e7dfff',.65);
-            if(b.evolved&&e.alive)e.hit(b.burst,false,0,0,'lunarFocus',true);
+            if(b.evolved){
+              if(b.charged){if(e.alive){e.cinderBrand=e.cinderBrandTime=0;e.cinderBrandGate=N.CINDER_BRAND.gate;}this.cinderNova(e,b.burst*1.8,'lunarFocus');}
+              else if(e.alive){e.hit(b.burst,false,0,0,'lunarFocus',true);this.cinderBrand(e);}
+            }
+            if(b.phase&&b.phase!=='base')this.phaseImpact(e,N.moonPhaseById(b.phase),b.burst*2,'lunarFocus');
             if(!g.reducedMotion){g.shake=Math.max(g.shake,7);g.hitStop=Math.max(g.hitStop,.025);}
           }
           this.focusShots.release(i);
@@ -203,12 +245,14 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       for(const e of this.areaCandidates)if(e.alive&&e.spawnDelay<=0&&N.dist2(p,e)<=range*range)targets.push(e);
       targets.sort((a,b)=>((rank>=8?(b.lunarStacks||0)-(a.lunarStacks||0):0)||N.dist2(p,a)-N.dist2(p,b)||a.id-b.id));
       const count=Math.min(targets.length,N.wispTargets(rank));if(!count)return false;
+      const excluded=new Set(targets.slice(0,count).map(e=>e.id));
       const power=(W.strikeDamage+W.strikePerRank*rank)*N.wispPower(rank)*phase.power/count,wisps=Math.min(32,1+rank);
       for(let i=0;i<count;i++){
         const e=targets[i],o=N.Orbitals.wispOrigin(p,Math.floor(i*wisps/count),wisps,this.wispPoint);
-        this.lunarEffect('wispStrike',o.x,o.y,e.x,e.y-12,Math.min(36,e.radius+9),'#c9b8f5',.42);
+        this.lunarEffect('wispStrike',o.x,o.y,e.x,e.y-12,Math.min(36,e.radius+9),phase.color,.42);
         this.spellHit(e,power,'orbit');
         this.markWisp(e,e.boss?.15:.7);
+        this.phaseImpact(e,phase,p.damage*power,'orbit',excluded);
       }
       this.sound('lunarStrike',targets[0].x);return true;
     }
@@ -225,8 +269,8 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       this.wispRepulse();this.sound('lunarWard',x);return true;
     }
     wispRepulse(){
-      const g=this.game,p=g.player,rank=p.weapons.orbit,W=N.MOON_WISPS,radius=N.wispWardRadius(rank),targets=this.haloTargets;
-      this.lunarEffect('wispPulse',p.x,p.y-12,0,0,radius,'#a8e5e9',.5);
+      const g=this.game,p=g.player,rank=p.weapons.orbit,W=N.MOON_WISPS,phase=N.moonPhase(p),evolved=p.evolved('orbit'),radius=N.wispWardRadius(rank)*(phase.id==='waning'?1.3:1),targets=this.haloTargets;
+      this.lunarEffect(evolved?'cinderWard':'wispPulse',p.x,p.y-12,0,0,radius,evolved?'#ffc078':phase.id==='waning'?phase.color:'#a8e5e9',.5);
       targets.length=0;g.hash.query(p.x-radius,p.y-radius,p.x+radius,p.y+radius,this.areaCandidates);
       for(const e of this.areaCandidates)if(e.alive&&e.spawnDelay<=0&&N.dist2(p,e)<=radius*radius)targets.push(e);
       targets.sort((a,b)=>N.dist2(p,a)-N.dist2(p,b)||a.id-b.id);
@@ -234,8 +278,10 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       const power=(W.wardDamage+W.wardPerRank*rank)*N.wispPower(rank)/count;
       for(let i=0;i<count;i++){
         const e=targets[i],dx=e.x-p.x,dy=e.y-p.y,len=Math.hypot(dx,dy)||1,roll=N.critRoll(p);
-        e.hit(p.damage*power*roll.multiplier,roll.crit,dx/len*1.6,dy/len*1.6,'orbit');
+        e.hit(p.damage*power*roll.multiplier,roll.crit,dx/len*(phase.id==='waning'?2.6:1.6),dy/len*(phase.id==='waning'?2.6:1.6),'orbit');
         this.markWisp(e,e.boss?.18:.8);
+        if(phase.id==='waning'&&e.alive)e.slow=Math.max(e.slow,e.boss?.3:1.8);
+        if(evolved&&e.alive){N.applyBurn(e,2,p.damage*.2,'orbit');this.cinderBrand(e);}
       }
     }
     cinderHalo(casts=1){
@@ -244,16 +290,16 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       const range=N.haloRange(rank),logical=N.haloEmbers(rank),targets=this.haloTargets;targets.length=0;
       g.hash.query(p.x-range-70,p.y-range-70,p.x+range+70,p.y+range+70,this.areaCandidates);
       for(const e of this.areaCandidates)if(e.alive&&e.spawnDelay<=0&&N.dist2(p,e)<=range*range)targets.push(e);
-      targets.sort((a,b)=>N.dist2(p,a)-N.dist2(p,b)||a.id-b.id);
+      targets.sort((a,b)=>(b.cinderBrand||0)-(a.cinderBrand||0)||N.dist2(p,a)-N.dist2(p,b)||a.id-b.id);
       const count=Math.min(targets.length,logical,C.maxTargets);if(!count)return false;
       const weight=logical/count*casts,wisps=Math.min(32,1+rank);
       for(let i=0;i<count;i++){
         const e=targets[i],origin=N.Orbitals.wispOrigin(p,Math.floor(i*wisps/count),wisps,this.wispPoint);
         this.lunarEffect('cinder',origin.x,origin.y,e.x,e.y-12,Math.min(36,e.radius+9),'#f1b075',.38);
         this.spellHit(e,(C.damage+C.damagePerRank*rank)*weight,'orbit');
-        if(e.alive){N.applyBurn(e,C.burnSeconds,p.damage*C.burnDamage*weight,'orbit');N.SpellReactions.searing(this.game,e);}
+        if(e.alive){N.applyBurn(e,C.burnSeconds,p.damage*C.burnDamage*weight,'orbit');N.SpellReactions.searing(this.game,e);this.cinderBrand(e);}
       }
-      this.sound('orbit',targets[0].x);return true;
+      this.sound('meteor',targets[0].x);return true;
     }
     addArea(kind,x,y,radius,delay,duration,damage,rank=1,evolved=false,weight=1){
       const area=this.areas.acquire();

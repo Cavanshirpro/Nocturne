@@ -11,11 +11,11 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     slash:{name:'Ult Slash',icon:'☽',unlock:1,cooldown:8,color:'#f3dcc4',text:'Sweep a directed arc. Hold right mouse up to 1.2s for more reach, angle and damage. Full charge adds a narrow soul slash; marked targets enable a finisher.'},
     frostfall:{name:'Winter Dominion',icon:'❅',unlock:8,cooldown:12,color:'#bce7ef',text:'Aim a frost detonation up to 420 units away. Charge enlarges the blast and freeze; full charge fractures the area with a second frost pulse.'},
     soulstorm:{name:'Soulstorm',icon:'✹',unlock:16,cooldown:14,color:'#ebafce',text:'Release piercing soul lances in every direction. Charge increases their count and power.'},
-    lunarFocus:{name:'Lunar Focus',icon:'☾',unlock:1,cooldown:9,color:'#c9b8f5',text:'Requires Moon Wisps. Hold RMB to lock a foe under the cursor; move the cursor or press Z while holding to retarget. All Wisps form a crescent and fire homing lunar bolts on release. Charge for 1.2s for maximum power. Cinder Halo adds ignition and a final burst. Shares ritual recovery.'}
+    lunarFocus:{name:'Lunar Focus',icon:'☾',unlock:1,cooldown:9,color:'#c9b8f5',text:'Requires Moon Wisps. Hold RMB to lock a foe under the cursor; move the cursor or press Z while holding to retarget. All Wisps form a crescent and fire homing lunar bolts on release. Charge for 1.2s for maximum power. Cinder Halo adds ignition, a fire volley and a full-charge area detonation. Lunar phases change the final impact. Shares ritual recovery.'}
   });
   N.canSelectSpecial=(p,id)=>!!N.SPECIALS[id]&&p.level>=N.SPECIALS[id].unlock&&(id!=='lunarFocus'||p.weapons.orbit>0);
   N.lunarFocusRange=p=>Math.min(720,440+24*Math.sqrt(Math.max(1,p.weapons.orbit)));
-  N.lunarFocusPower=(p,charge)=>((2.6+.35*p.weapons.orbit)*N.wispPower(p.weapons.orbit)+.45*(p.progress.arsenal.lunarFocus||1))*(.65+1.85*charge);
+  N.lunarFocusPower=(p,charge)=>((2.6+.35*p.weapons.orbit)*N.wispPower(p.weapons.orbit)+.45*(p.progress.arsenal.lunarFocus||1))*(.65+1.85*charge)*(N.moonPhasesUnlocked(p)?N.moonPhase(p).focus:1);
   N.lunarFocusCooldown=p=>Math.max(4,9/(1+.06*((p.progress.arsenal.lunarFocus||1)-1)+.1*Math.log2(Math.max(1,p.weapons.orbit))));
   N.mergeProgression=p=>{
     const defaults=N.newProgression(p),old=p.progress||{};

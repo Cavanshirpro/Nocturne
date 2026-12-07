@@ -10,7 +10,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
   N.SPELL_IDS=['bolt','orbit','lightning','nova','meteor','lance','thorn','rift','rapid','cannon','burst','glacier'];
   N.WEAPONS=Object.freeze({
     bolt:{name:'Arcane Bolt',icon:'✧',color:'#eee5ff',unlock:1,evolution:'Shattered Moon',relic:'mirror',text:'Targets within 430 units. Orbs travel 490 units. Projectile speed also expands range; multicast has no count ceiling.',evolved:'Orbs pierce +1 foe; critical hits explode for 45% damage within 70 units. Three Arcane Fracture marks empower a bounded critical burst.'},
-    orbit:{name:'Moon Wisps',icon:'☽',color:'#e8ba93',unlock:1,evolution:'Cinder Halo',relic:'cinder',text:'Wisps damage and slow nearby foes, lash distinct targets at medium range, and intercept one incoming projectile per ward cooldown, releasing a damaging repulsion pulse. Ranks improve damage, coverage and recovery. Three lunar marks trigger Moonburst; burning targets enable Searing Moon. Rank VIII or Mastery IV unlocks rotating lunar phases.',evolved:'Retains lunar strikes and projectile ward, adds contact ignition and independent long-range ember volleys. Ember volleys distribute their damage over up to six targets and ignite for 3s.'},
+    orbit:{name:'Moon Wisps',icon:'☽',color:'#e8ba93',unlock:1,evolution:'Cinder Halo',relic:'cinder',text:'Wisps damage and slow nearby foes, lash distinct targets at medium range, and intercept one incoming projectile per ward cooldown, releasing a damaging repulsion pulse. Ranks improve damage, coverage and recovery. Three lunar marks trigger Moonburst; burning targets enable Searing Moon. Rank VIII or Mastery IV unlocks rotating Precision, Chain, Area and Control phases with distinct attacks.',evolved:'Retains lunar strikes and projectile ward, adds contact ignition and independent long-range ember volleys. Ember volleys ignite and build three Cinder Brands, triggering a spreading fire explosion. Ward ignites nearby foes; a fully charged Cinder Focus detonates the locked target and nearby enemies. All lunar phases remain active.'},
     lightning:{name:'Chain Lightning',icon:'ϟ',color:'#b6e4ec',unlock:1,evolution:'Thunder Crown',relic:'conductor',text:'Starts within 390 + 18 per additional rank units, chains 170 + 10 per additional rank units to 2 + rank enemies.',evolved:'Two more jumps, 210-unit chains and a short stun. Three Conductive marks trigger Overload; frost enables Cryo-Conduction.'},
     nova:{name:'Frost Nova',icon:'❄',color:'#b6d6ef',unlock:1,evolution:'Absolute Winter',relic:'permafrost',text:'Slowing pulse within 100 + 17 per rank units; brittle marks and three ice stacks create a short freeze. Rank III adds knockback.',evolved:'Normal enemies freeze for 0.5s; Wardens resist the freeze.'},
     meteor:{name:'Ember Meteor',icon:'☄',color:'#f0ac7e',unlock:4,evolution:'Solar Ruin',relic:'sunstone',text:'Marks a foe within 370 + 12 per additional rank units. After 0.65s, a meteor strikes a 65 + 7 per rank area. Survivors suffer Cinder Fracture: +8% damage taken for 2.5s.',evolved:'The impact ignites survivors for 3s, leaves a second shockwave and a 2.4s Burning Crater. Repeated craters gain up to 50% extra power; fragments strike up to four nearby foes. Rank VIII or Mastery IV charges the next meteor after three successful impacts.'},
@@ -30,8 +30,18 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
   N.wispTargets=rank=>Math.min(N.MOON_WISPS.maxTargets,1+Math.floor(Math.log2(Math.max(1,rank))));
   N.wispPower=rank=>1+.45*Math.log2(Math.max(1,rank));
   N.wispInterval=p=>Math.max(.3,1.45/(1+.09*Math.log2(Math.max(1,p.weapons.orbit)))*(p.attackInterval/.56));
-  const moonPhases=Object.freeze([{name:'New Moon',range:1,power:1,ward:1},{name:'Waxing Moon',range:1.12,power:1,ward:1},{name:'Full Moon',range:1,power:1.18,ward:1},{name:'Waning Moon',range:1,power:1,ward:.85}]);
-  N.moonPhase=p=>moonPhases[(p.weapons.orbit>=8||p.progress.mastery.orbit>=4)?Math.floor(Math.max(0,p.game.time)/12)%4:0];
+  const moonPhases=Object.freeze([
+    Object.freeze({id:'new',name:'New Moon',icon:'●',color:'#b9a7fa',range:1,power:1,ward:1,focus:1.15,role:'Precision',text:'Prioritizes marked enemies; Focus gains 15% power and faster bolts after phase unlock.'}),
+    Object.freeze({id:'waxing',name:'Waxing Moon',icon:'☽',color:'#9bdbe9',range:1.12,power:1,ward:1,focus:1,role:'Chain',text:'Each strike can jump to one additional enemy within 100 units. Focus finishes with a branching volley.'}),
+    Object.freeze({id:'full',name:'Full Moon',icon:'○',color:'#f5e3b3',range:1,power:1.18,ward:1,focus:1.18,role:'Area',text:'Strikes and Focus erupt into radial moonbursts that damage up to four nearby enemies.'}),
+    Object.freeze({id:'waning',name:'Waning Moon',icon:'☾',color:'#98d6bf',range:1,power:1,ward:.85,focus:1,role:'Control',text:'Larger ward repulsion, stronger push and longer slowing; Focus briefly freezes ordinary foes.'})
+  ]);
+  N.MOON_PHASES=moonPhases;
+  N.moonPhasesUnlocked=p=>p.weapons.orbit>=8||(p.progress.mastery?.orbit||0)>=4;
+  N.moonPhaseById=id=>moonPhases.find(phase=>phase.id===id)||moonPhases[0];
+  N.cinderBurstRadius=rank=>Math.min(155,78+7*Math.sqrt(rank));
+  N.CINDER_BRAND=Object.freeze({stacks:3,duration:6,gate:.25,damage:.65,perRank:.075,maxTargets:4});
+  N.moonPhase=p=>moonPhases[N.moonPhasesUnlocked(p)?Math.floor(Math.max(0,p.game.time)/12)%4:0];
   N.wispWardInterval=rank=>Math.max(2.2,5/(1+.16*Math.log2(Math.max(1,rank))));
   N.CINDER_HALO=Object.freeze({range:360,rangePerRootRank:4,interval:1.8,hastePerRank:.08,damage:.6,damagePerRank:.12,maxTargets:6,burnSeconds:3,burnDamage:.2});
   N.haloEmbers=rank=>1+Math.floor(Math.log2(1+rank/4));
@@ -78,8 +88,8 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     if(e.focusStacks===f.hits){e.focusLock=p.evolved('rapid')?f.evolvedDuration:f.duration;e.focusStacks=e.focusWindow=0;}
   };
   N.tickSpellMarks=(e,dt)=>{
-    for(const key of ['focusGate','focusWindow','focusLock','cinderFracture'])e[key]=Math.max(0,(e[key]||0)-dt);
-    if(e.focusWindow===0)e.focusStacks=0;
+    for(const key of ['focusGate','focusWindow','focusLock','cinderFracture','cinderBrandTime','cinderBrandGate'])e[key]=Math.max(0,(e[key]||0)-dt);
+    if(e.focusWindow===0)e.focusStacks=0;if(e.cinderBrandTime===0)e.cinderBrand=0;
   };
   N.outgoingMultiplier=(p,e,source)=>{
     const q=p.progress;

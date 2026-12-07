@@ -9,7 +9,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
   const stacks=['arcaneStacks','conductiveStacks','lunarStacks','iceStacks'];
   const timers=Object.keys(limits).filter(k=>!stacks.includes(k));
   const resistance=e=>e.boss?.35:e.elite?.75:1;
-  const owned=(p,id)=>N.SPECIALS?.[id]?p.level>=N.SPECIALS[id].unlock:(p.weapons[id]||0)>0;
+  const owned=(p,id)=>N.SPECIALS?.[id]?N.canSelectSpecial(p,id):(p.weapons[id]||0)>0;
   const names=Object.freeze(['Moonburst','Searing Moon','Arcane Fracture','Soul Fracture','Cryo-Conduction','Overload','Singularity Impact','Soul Echo','Briar Lock','Icebreaker','Execution Fan','Frozen Barrage','Lunar Finisher']);
   const active=(g,e)=>g.state==='playing'&&e.alive&&e.spawnDelay<=0&&g.player.progress.silenceTime<=0;
   const near=(g,e,r,max)=>g.enemies.filter(t=>t!==e&&t.alive&&t.spawnDelay<=0&&N.dist2(t,e)<=r*r)

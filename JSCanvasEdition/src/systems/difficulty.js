@@ -30,7 +30,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     const special=q.special||'slash',rank=q.arsenal?.[special]||1;
     const ritual=special==='lunarFocus'&&w.orbit>0?N.lunarFocusPower(p,.7)/N.lunarFocusCooldown(p):special==='frostfall'?(2.2+.3*rank)/12:special==='soulstorm'?(1.3+.2*rank)*(boss?1.5:4)/14:(3.6+.4*rank)/8;
     spells.push(damage+log(ritual)+Math.log1p(.06*(rank-1)));
-    return sum(spells)+crit+log(1+reactionPairs*(boss?.025:.045)+(w.meteor>=8&&p.relics?.sunstone?.04:0)+(w.orbit>=8?.035:0))+.14*Math.log1p(p.pierce)+.10*log(Math.max(1,p.projectileSpeed/510))+
+    return sum(spells)+crit+log(1+reactionPairs*(boss?.025:.045)+(w.meteor>=8&&p.relics?.sunstone?.04:0)+(w.orbit>=8||(q.mastery?.orbit||0)>=4?.07:0)+(w.orbit>=4&&p.relics?.cinder?.065:0))+.14*Math.log1p(p.pierce)+.10*log(Math.max(1,p.projectileSpeed/510))+
       .08*log(1+(q.talents?.kindling||0)+(q.talents?.frostbite||0)+(q.talents?.focus||0))+(q.activeOath==='ember'?log(1.1):0)+.35*log(N.AscensionPower.profile(p).damage);
   }
   function baseline(coven){

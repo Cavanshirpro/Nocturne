@@ -9,7 +9,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
   const N=window.Nocturne;
   const ENEMY_FIELDS=['x','y','id','maxHp','hp','speed','damage','radius','scale','xp','gold','flash','knockX','knockY','phase','gait','hitSquash','castTimer','slow','frozen','burn','burnTick','burnDamage','attackTimer','windup','charge','chargeX','chargeY','attackCount','spawnDelay'];
   const EXTRA_ENEMY_FIELDS=['level','exposed','lastHit'];
-  const SPELL_MARK_FIELDS=['focusStacks','focusGate','focusWindow','focusLock','cinderFracture','lunarMark'];
+  const SPELL_MARK_FIELDS=['focusStacks','focusGate','focusWindow','focusLock','cinderFracture','lunarMark','cinderBrand','cinderBrandTime','cinderBrandGate'];
   const PLAYER_TRANSIENT=['invulnerable','walk','dashRemaining','dashTimer','dashX','dashY','lastX','lastY'];
   const SHOT_FIELDS=['x','y','vx','vy','damage','life','radius'];
   const HAZARD_FIELDS=['x','y','radius','delay','damage','duration','age'];
@@ -41,7 +41,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     if(!Array.isArray(w.enemies)||w.enemies.length>320||!w.enemies.every(e=>finite(e,ENEMY_FIELDS)&&['slime','skeleton','gargoyle','hound','cultist','warden','wraith','reaper','overlord'].includes(e.type)&&typeof e.elite==='boolean'&&e.hp>0&&e.hp<=e.maxHp&&e.radius>0&&e.damage>=0&&e.speed>=0&&Number.isSafeInteger(e.id)&&e.id>0&&e.id<=w.nextId))return false;
     if(w.enemies.some(e=>e.level!==undefined&&(!Number.isSafeInteger(e.level)||e.level<1||!['fodder','regular','veteran','warden','overlord','minion'].includes(e.tier)||!Object.hasOwn(N.ENEMY_TRAITS,e.trait)||!finite(e,EXTRA_ENEMY_FIELDS)||!N.SPELL_IDS.includes(e.burnSource))))return false;
     if(w.enemies.some(e=>!N.SpellReactions.valid(e)))return false;
-    if(w.enemies.some(e=>SPELL_MARK_FIELDS.some(k=>e[k]!==undefined&&(!Number.isFinite(e[k])||e[k]<0||e[k]>({focusStacks:4,focusGate:.12,focusWindow:1.2,focusLock:2,cinderFracture:2.5,lunarMark:.8}[k])))||e.focusStacks!==undefined&&!Number.isInteger(e.focusStacks)))return false;
+    if(w.enemies.some(e=>SPELL_MARK_FIELDS.some(k=>e[k]!==undefined&&(!Number.isFinite(e[k])||e[k]<0||e[k]>({focusStacks:4,focusGate:.12,focusWindow:1.2,focusLock:2,cinderFracture:2.5,lunarMark:.8,cinderBrand:3,cinderBrandTime:6,cinderBrandGate:.25}[k])))||['focusStacks','cinderBrand'].some(k=>e[k]!==undefined&&!Number.isInteger(e[k]))))return false;
     if(w.enemies.some(e=>e.guardian!==undefined&&!N.FinalGuardian.valid(e.guardian,e)))return false;
     if(w.enemies.some(e=>e.tactics!==undefined&&!N.Warfare.validTactics(e.tactics)||e.summonedBy!==undefined&&(!Number.isSafeInteger(e.summonedBy)||e.summonedBy<=0||e.summonedBy>w.nextId||![1,2].includes(e.summonDepth))))return false;
     if(w.enemies.filter(e=>e.guardian).length>1||w.enemies.some(e=>e.guardian&&w.sanctum?.bossId!==e.id))return false;
@@ -49,7 +49,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     if(['meteor','lance','thorn','rift','rapid','cannon','burst','glacier','halo','wispStrike','wispWard'].some(id=>w.spellTimers[id]!==undefined&&!Number.isFinite(w.spellTimers[id])))return false;
     if(w.spellTimers.solarCharge!==undefined&&(!Number.isInteger(w.spellTimers.solarCharge)||w.spellTimers.solarCharge<0||w.spellTimers.solarCharge>3))return false;
     if(['wispStrike','wispWard'].some(id=>w.spellTimers[id]!==undefined&&w.spellTimers[id]<0))return false;
-    if(w.focusShots!==undefined&&(!Array.isArray(w.focusShots)||w.focusShots.length>32||!w.focusShots.every(b=>finite(b,['x','y','x2','y2','delay','life','damage','burst'])&&b.burst>=0&&b.delay>=0&&b.delay<=.18&&b.life>0&&b.life<=1.65&&b.damage>=0&&Number.isSafeInteger(b.targetId)&&w.enemies.some(e=>e.id===b.targetId)&&['crit','evolved','last'].every(k=>typeof b[k]==='boolean'))))return false;
+    if(w.focusShots!==undefined&&(!Array.isArray(w.focusShots)||w.focusShots.length>32||!w.focusShots.every(b=>finite(b,['x','y','x2','y2','delay','life','damage','burst'])&&b.burst>=0&&b.delay>=0&&b.delay<=.18&&b.life>0&&b.life<=1.65&&b.damage>=0&&Number.isSafeInteger(b.targetId)&&w.enemies.some(e=>e.id===b.targetId)&&['crit','evolved','last'].every(k=>typeof b[k]==='boolean')&&(b.phase===undefined||['base',...N.MOON_PHASES.map(p=>p.id)].includes(b.phase))&&(b.charged===undefined||typeof b.charged==='boolean'))))return false;
     if(w.overlordSpawned!==undefined&&typeof w.overlordSpawned!=='boolean')return false;
     if(w.enemies.some(e=>e.facing!==undefined&&!['N','NE','E','SE','S','SW','W','NW'].includes(e.facing)||e.summonTimer!==undefined&&!Number.isFinite(e.summonTimer)))return false;
     if(Array.isArray(w.projectiles)&&w.projectiles.some(b=>b.source!==undefined&&![...N.SPELL_IDS,...Object.keys(N.SPECIALS)].includes(b.source)||b.color!==undefined&&!/^#[0-9a-fA-F]{6}$/.test(b.color)||['blast','freeze','expose'].some(k=>b[k]!==undefined&&(!Number.isFinite(b[k])||b[k]<0))))return false;
@@ -72,7 +72,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     g.loot=w.loot.map(data=>Object.assign(new N.Loot(g,data.type,data.x,data.y,data.value),data));
     for(const data of w.projectiles){const b=g.combat.projectiles.acquire();b.reset(data.x,data.y,data.vx,data.vy,data.damage,data.crit,data.pierce,data.evolved);b.life=data.life;b.radius=data.radius;for(const k of ['source','color','blast','freeze','expose'])if(data[k]!==undefined)b[k]=data[k];if(b.source==='rapid')b.visualId=++g.combat.rapidSerial;for(const id of data.hitIds)b.hitIds.add(id);}
     for(const [name,entries] of [['hostile',w.hostile],['hazards',w.hazards]])for(const data of entries)Object.assign(g.combat[name].acquire(),name==='hazards'?{kind:'circle',inner:0,angle:0,gap:0,silence:0,meteor:false,vfx:'curse'}:{vfx:'hostile'},data);
-    for(const b of w.focusShots||[])Object.assign(g.combat.focusShots.acquire(),b);
+    for(const b of w.focusShots||[])Object.assign(g.combat.focusShots.acquire(),{phase:'base',charged:false},b);
     for(const area of w.areas||[])Object.assign(g.combat.areas.acquire(),area);
     g.combat.cooldown=w.cooldown;Object.assign(g.combat.spellTimers,w.spellTimers);g.combat.wispHits=new Map(w.wispHits);
     g.hash.clear();for(const e of g.enemies)if(e.spawnDelay<=0)g.hash.insert(e);
