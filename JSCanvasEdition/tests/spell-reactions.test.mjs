@@ -13,3 +13,5 @@ test('reaction ownership, cooldown, expiry and snapshot validation',()=>{const {
   e.hit(10,false,0,0,'lance');assert.equal(e.soulScar,3);const w=N.captureWorld(g);assert.ok(N.validWorld(w));w.enemies[0].soulScar=4;assert.equal(N.validWorld(w),false);w.enemies[0].soulScar=3;N.restoreWorld(g,w);assert.equal(g.enemies[0].soulScar,3);N.SpellReactions.tick(g.enemies[0],4);assert.equal(g.enemies[0].soulScar,0);
 });
 test('secondary damage never triggers status or a recursive reaction',()=>{const {N,g}=setup(),e=foe(N,g);e.hit(10,false,0,0,'cannon',true);assert.equal(e.armorFracture,0);e.hit(10,false,0,0,'cannon');assert.equal(e.armorFracture,3);});
+
+test('Cinder Halo does not create its own prerequisite lunar mark',()=>{const {N,g}=setup(),e=foe(N,g,240);g.player.relics.cinder=true;g.combat.cinderHalo();assert.equal(e.lunarStacks,0);assert.equal(e.reactionGate,0);e.burn=0;g.combat.markWisp(e,.8);assert.equal(e.lunarStacks,1);g.combat.cinderHalo();assert.equal(e.lunarStacks,0);assert.equal(e.reactionGate,.65);});

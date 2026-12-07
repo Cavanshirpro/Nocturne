@@ -27,6 +27,9 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
   }
   function stack(e,count,time){e[count]=Math.min(3,(e[count]||0)+1);e[time]=limits[time];return e[count];}
   function consume(e,count,time){e[count]=e[time]=0;}
+  function searing(g,e){
+    if(e.lunarTime>0&&e.burn>0&&proc(g,e,'orbit',.45,'Searing Moon','#ffba9a'))consume(e,'lunarStacks','lunarTime');
+  }
   function lunar(g,e){
     if(!active(g,e)||!owned(g.player,'orbit'))return;
     if(stack(e,'lunarStacks','lunarTime')===3&&proc(g,e,'orbit',.75,'Moonburst','#d3c2ff',{radius:75,max:3}))consume(e,'lunarStacks','lunarTime');
@@ -71,5 +74,5 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
     for(const [count,time] of [['arcaneStacks','arcaneTime'],['conductiveStacks','conductiveTime'],['lunarStacks','lunarTime']])if(!e[time])e[count]=0;
   }
   function valid(e){return Object.entries(limits).every(([k,v])=>e[k]===undefined||Number.isFinite(e[k])&&e[k]>=0&&e[k]<=v&&(!stacks.includes(k)||Number.isInteger(e[k])));}
-  N.SpellReactions={limits,fields:Object.keys(limits),hit,lunar,tick,valid,near,proc,init(e){for(const k of Object.keys(limits))e[k]=0;}};
+  N.SpellReactions={limits,fields:Object.keys(limits),hit,lunar,searing,tick,valid,near,proc,init(e){for(const k of Object.keys(limits))e[k]=0;}};
 })();

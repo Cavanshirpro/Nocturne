@@ -213,7 +213,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         const e=targets[i],origin=N.Orbitals.wispOrigin(p,Math.floor(i*wisps/count),wisps,this.wispPoint);
         this.lunarEffect('cinder',origin.x,origin.y,e.x,e.y-12,Math.min(36,e.radius+9),'#f1b075',.38);
         this.spellHit(e,(C.damage+C.damagePerRank*rank)*weight,'orbit');
-        if(e.alive){N.applyBurn(e,C.burnSeconds,p.damage*C.burnDamage*weight,'orbit');this.markWisp(e,e.boss?.18:.8);}
+        if(e.alive){N.applyBurn(e,C.burnSeconds,p.damage*C.burnDamage*weight,'orbit');N.SpellReactions.searing(this.game,e);}
       }
       this.sound('orbit',targets[0].x);return true;
     }
