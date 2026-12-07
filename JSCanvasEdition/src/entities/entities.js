@@ -140,23 +140,23 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       if(trait==='swift'){this.speed*=1.18;this.maxHp*=.85;}if(trait==='armored')this.speed*=.9;
       if(tier==='veteran'){this.xp+=1;this.gold+=1;}
       if(encounter){this.xp=Math.max(1,Math.round(this.xp*(1+.035*(level-1))));this.gold=Math.max(1,Math.round(this.gold*(1+.025*(level-1))));}
-      this.hp=this.maxHp;this.focusStacks=this.focusGate=this.focusWindow=this.focusLock=this.cinderFracture=0;
+      this.hp=this.maxHp;N.SpellReactions.init(this);this.focusStacks=this.focusGate=this.focusWindow=this.focusLock=this.cinderFracture=0;
     }
     update(dt){
       if(this.spawnDelay>0){this.spawnDelay=Math.max(0,this.spawnDelay-dt);return;}
-      this.lastHit=Math.max(0,this.lastHit-dt);this.exposed=Math.max(0,this.exposed-dt);N.tickSpellMarks(this,dt);
+      this.lastHit=Math.max(0,this.lastHit-dt);this.exposed=Math.max(0,this.exposed-dt);N.tickSpellMarks(this,dt);N.SpellReactions.tick(this,dt);
       if(this.trait==='mending'&&this.lastHit<=0)this.hp=Math.min(this.maxHp,this.hp+this.maxHp*.012*dt);
       this.flash=Math.max(0,this.flash-dt);this.hitSquash=Math.max(0,this.hitSquash-dt);this.castTimer=Math.max(0,this.castTimer-dt);
       if(this.frozen<=0)this.phase+=dt*5;
       this.slow=Math.max(0,this.slow-dt);this.frozen=Math.max(0,this.frozen-dt);this.lunarMark=Math.max(0,(this.lunarMark||0)-dt);
       if(this.burn>0){
         this.burn-=dt;this.burnTick-=dt;
-        if(this.burnTick<=0){this.burnTick=.4;this.hit(this.burnDamage,false,0,0,this.burnSource);if(!this.alive)return;}
+        if(this.burnTick<=0){this.burnTick=.4;this.hit(this.burnDamage,false,0,0,this.burnSource,true);if(!this.alive)return;}
       }
       const p=this.game.player,dx=p.x-this.x,dy=p.y-this.y,len=Math.hypot(dx,dy)||1;
       this.terrified=p.progress.demonTime>0&&!this.boss&&len<360;
       if(this.terrified){this.windup=this.charge=0;this.attackTimer=Math.max(this.attackTimer,.75);}
-      let movement=this.slow>0?.48:1;if(this.frozen>0)movement=0;
+      let movement=this.slow>0?.48:1;if(this.rooted>0)movement*=this.boss?.8:0;if(this.frozen>0)movement=0;
       if((this.type==='cultist'||this.type==='wraith')&&this.frozen<=0&&!this.terrified){
         if(len<210)movement*=-.5;else if(len<310)movement=0;
         this.attackTimer-=dt;
@@ -202,10 +202,10 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       this.knockX*=Math.exp(-10*dt);this.knockY*=Math.exp(-10*dt);
       if(!this.terrified&&N.segmentDistance2(ox,oy,this.x,this.y,p.x,p.y)<(this.radius+p.radius)**2){if(this.castTimer<=0)this.castTimer=.3;p.hurt(this.guardian?N.FinalGuardian.damage(this,1,.42):this.damage);}
     }
-    hit(damage,crit=false,vx=0,vy=0,source='bolt'){
+    hit(damage,crit=false,vx=0,vy=0,source='bolt',secondary=false){
       if(!this.alive||this.spawnDelay>0)return;
       damage*=N.outgoingMultiplier(this.game.player,this,source);
-      if(this.trait==='armored'&&!crit&&source!=='lance')damage*=.82;
+      if(this.trait==='armored'&&!crit&&source!=='lance')damage*=this.armorFracture>0?.94:.82;
       damage=N.FinalGuardian.absorb(this.game,this,damage);if(this.trialCommander)damage=N.AscensionWar.mitigate(this,damage);if(damage<=0)return;
       this.lastHit=2;
       const dealt=Math.min(this.hp,damage);if(!this.trialEnemy){this.game.stats.damage+=dealt;
@@ -221,7 +221,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         if(crit&&source!=='rapid')g.combat.effect('impact',this.x,this.y-14,0,0,26,'#f1d5a1',.2);
       }
       if(crit){g.shake=Math.max(g.shake,3);if(g.impactCooldown<=0){g.hitStop=.025;g.impactCooldown=.16;}}
-      if(this.hp>0){if(source==='rapid')N.rapidFocusHit(g.player,this);if(source==='bolt'&&crit&&g.player.progress.talents.kindling)N.applyBurn(this,2,g.player.damage*(.04+.025*g.player.progress.talents.kindling),'bolt');return;}
+      if(this.hp>0){if(!secondary)N.SpellReactions.hit(g,this,source,crit);if(!this.alive)return;if(!secondary&&source==='rapid')N.rapidFocusHit(g.player,this);if(!secondary&&source==='bolt'&&crit&&g.player.progress.talents.kindling)N.applyBurn(this,2,g.player.damage*(.04+.025*g.player.progress.talents.kindling),'bolt');return;}
       this.alive=false;if(this.trialEnemy){g.combat.remains(this);g.combat.sound(this.boss?'victory':'death',this.x);return;}
       N.AscensionPower.defeated(g,this);g.player.kills++;g.waveKills++;
       const talents=g.player.progress.talents;
@@ -272,7 +272,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         const trait=N.ENEMY_TRAITS[this.trait];c.fillStyle=this.tier==='veteran'?'#ecd09e':this.tier==='fodder'?'#9ea99f':trait.color;c.textAlign='center';c.font='9px Arial';c.fillText(`L${N.fmt(this.level)}${trait.icon?' '+trait.icon:''}`,this.x,this.y-82*s);
       }
       if(this.terrified){c.fillStyle='#e8b0d6';c.font='bold 13px Georgia';c.textAlign='center';c.fillText('FEAR',this.x,this.y-105*s);}
-      N.Presentation.lunarMark(c,this);
+      N.Presentation.lunarMark(c,this);N.Presentation.spellMarks(c,this);
       if(this.slow>0&&!(this.lunarMark>0)){c.strokeStyle='#b4deeb99';c.beginPath();c.arc(this.x,this.y-20,21,0,Math.PI*2);c.stroke();}
       if(this.burn>0){c.fillStyle='#e7a377';c.beginPath();c.arc(this.x+9,this.y-38,3,0,Math.PI*2);c.fill();}
       if(this.windup>0){

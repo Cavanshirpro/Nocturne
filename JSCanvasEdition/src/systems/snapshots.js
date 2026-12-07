@@ -19,7 +19,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     schema:1,sanctum:g.sanctum?{...g.sanctum}:null,worldOrigin:{...g.worldOrigin},waveTime:g.waveTime,spawnClock:g.spawnClock,threatClock:g.threatClock,autosaveClock:0,nextId:g.nextId,
     overlordSpawned:!!g.overlordSpawned,bossSpawned:g.bossSpawned,bossDefeated:g.bossDefeated,waveKills:g.waveKills,waveDamage:g.waveDamage,
     player:take(g.player,PLAYER_TRANSIENT),facing:g.player.facing,
-    enemies:g.enemies.filter(e=>e.alive&&!e.trialEnemy).map(e=>({...take(e,[...ENEMY_FIELDS,...EXTRA_ENEMY_FIELDS,...SPELL_MARK_FIELDS]),type:e.type,elite:e.elite,tier:e.tier,trait:e.trait,burnSource:e.burnSource,facing:e.facing,summonTimer:e.summonTimer,guardian:e.guardian?{...e.guardian}:undefined,tactics:e.tactics?{...e.tactics}:undefined,summonedBy:e.summonedBy,summonDepth:e.summonDepth})),
+    enemies:g.enemies.filter(e=>e.alive&&!e.trialEnemy).map(e=>({...take(e,[...ENEMY_FIELDS,...EXTRA_ENEMY_FIELDS,...SPELL_MARK_FIELDS,...N.SpellReactions.fields]),type:e.type,elite:e.elite,tier:e.tier,trait:e.trait,burnSource:e.burnSource,facing:e.facing,summonTimer:e.summonTimer,guardian:e.guardian?{...e.guardian}:undefined,tactics:e.tactics?{...e.tactics}:undefined,summonedBy:e.summonedBy,summonDepth:e.summonDepth})),
     loot:g.loot.filter(e=>e.alive).map(e=>({...take(e,['x','y','value','age','phase']),type:e.type,magnet:e.magnet})),
     projectiles:g.combat.projectiles.active.map(b=>({...take(b,SHOT_FIELDS),crit:b.crit,pierce:b.pierce,evolved:b.evolved,source:b.source,color:b.color,blast:b.blast,freeze:b.freeze,expose:b.expose,hitIds:[...b.hitIds]})),
     hostile:g.combat.hostile.active.map(b=>take(b,SHOT_FIELDS)),hazards:g.combat.hazards.active.map(h=>({...take(h,HAZARD_FIELDS),kind:h.kind||'circle',...take(h,['inner','angle','gap','silence'])})),
@@ -39,6 +39,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     if(!finite(w.spellTimers,['lightning','nova']))return false;
     if(!Array.isArray(w.enemies)||w.enemies.length>320||!w.enemies.every(e=>finite(e,ENEMY_FIELDS)&&['slime','skeleton','gargoyle','hound','cultist','warden','wraith','reaper','overlord'].includes(e.type)&&typeof e.elite==='boolean'&&e.hp>0&&e.hp<=e.maxHp&&e.radius>0&&e.damage>=0&&e.speed>=0&&Number.isSafeInteger(e.id)&&e.id>0&&e.id<=w.nextId))return false;
     if(w.enemies.some(e=>e.level!==undefined&&(!Number.isSafeInteger(e.level)||e.level<1||!['fodder','regular','veteran','warden','overlord','minion'].includes(e.tier)||!Object.hasOwn(N.ENEMY_TRAITS,e.trait)||!finite(e,EXTRA_ENEMY_FIELDS)||!N.SPELL_IDS.includes(e.burnSource))))return false;
+    if(w.enemies.some(e=>!N.SpellReactions.valid(e)))return false;
     if(w.enemies.some(e=>SPELL_MARK_FIELDS.some(k=>e[k]!==undefined&&(!Number.isFinite(e[k])||e[k]<0||e[k]>({focusStacks:4,focusGate:.12,focusWindow:1.2,focusLock:2,cinderFracture:2.5,lunarMark:.8}[k])))||e.focusStacks!==undefined&&!Number.isInteger(e.focusStacks)))return false;
     if(w.enemies.some(e=>e.guardian!==undefined&&!N.FinalGuardian.valid(e.guardian,e)))return false;
     if(w.enemies.some(e=>e.tactics!==undefined&&!N.Warfare.validTactics(e.tactics)||e.summonedBy!==undefined&&(!Number.isSafeInteger(e.summonedBy)||e.summonedBy<=0||e.summonedBy>w.nextId||![1,2].includes(e.summonDepth))))return false;

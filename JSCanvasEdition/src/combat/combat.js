@@ -101,7 +101,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     }
     markWisp(e,seconds){
       if(!e.alive)return;
-      e.slow=Math.max(e.slow,seconds);e.lunarMark=Math.max(e.lunarMark||0,seconds);
+      e.slow=Math.max(e.slow,seconds);e.lunarMark=Math.max(e.lunarMark||0,seconds);N.SpellReactions.lunar(this.game,e);
     }
     ghost(player){
       if(this.game.reducedMotion)return;
@@ -213,7 +213,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         const e=targets[i],origin=N.Orbitals.wispOrigin(p,Math.floor(i*wisps/count),wisps,this.wispPoint);
         this.lunarEffect('cinder',origin.x,origin.y,e.x,e.y-12,Math.min(36,e.radius+9),'#f1b075',.38);
         this.spellHit(e,(C.damage+C.damagePerRank*rank)*weight,'orbit');
-        if(e.alive)N.applyBurn(e,C.burnSeconds,p.damage*C.burnDamage*weight,'orbit');
+        if(e.alive){N.applyBurn(e,C.burnSeconds,p.damage*C.burnDamage*weight,'orbit');this.markWisp(e,e.boss?.18:.8);}
       }
       this.sound('orbit',targets[0].x);return true;
     }
@@ -356,7 +356,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
           if(b.evolved&&b.crit){
             this.effect('ring',hit.x,hit.y-12,0,0,70,'#ead6f5');
             this.game.hash.query(hit.x-115,hit.y-115,hit.x+115,hit.y+115,this.areaCandidates);
-            for(const e of this.areaCandidates)if(e.alive&&e.spawnDelay<=0&&e!==hit&&N.dist2(e,hit)<(70+e.radius)**2)e.hit(b.damage*.45,false,0,0,'bolt');
+            for(const e of this.areaCandidates)if(e.alive&&e.spawnDelay<=0&&e!==hit&&N.dist2(e,hit)<(70+e.radius)**2)e.hit(b.damage*.45,false,0,0,'bolt',true);
           }
           if(b.pierce<=0){consumed=true;break;}b.pierce--;
         }

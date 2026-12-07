@@ -38,8 +38,15 @@ function lunarMark(c,e){
  const r=Math.min(38,e.radius+5);c.beginPath();c.ellipse(0,0,r,r*.57,0,.15,Math.PI-.15);c.stroke();
  c.translate(0,-r*.65);c.rotate(-Math.PI/2);crescent(c,5,'#d7c9ff');c.restore();
 }
+function spellMarks(c,e){
+ const g=e.game;if(!e.boss&&N.dist2(e,g.player)>360**2)return;
+ const marks=[[e.arcaneStacks,'#e4c8ff'],[e.conductiveStacks,'#a6e8f2'],[e.lunarStacks,'#b9a7ff'],[e.soulScar>0?1:0,'#e6afd9'],[e.armorFracture>0?1:0,'#dfaa7e'],[e.crystal>0||e.brittle>0?1:0,'#bdeaff'],[e.rooted>0?1:0,'#b3d99f']].filter(([n])=>n>0).slice(0,4);
+ if(!marks.length)return;c.save();c.globalCompositeOperation='source-over';const y=e.y-96*e.scale;
+ marks.forEach(([n,color],i)=>{c.fillStyle=color;for(let j=0;j<n;j++)c.fillRect(e.x+(i-(marks.length-1)/2)*10-3+j*3,y,2,3);});c.restore();
+}
 function effect(c,e,g){
  const t=1-e.life/e.total,low=g.quality==='low',still=g.reducedMotion;
+ if(e.kind==='spellReaction'){c.save();c.globalCompositeOperation='source-over';c.strokeStyle=e.color;c.lineWidth=1.5;c.globalAlpha=(1-t)*.75;c.beginPath();c.arc(e.x,e.y,e.radius*(still?.7:.3+.7*t),0,TAU);c.stroke();c.restore();return true;}
  if(e.kind==='wispStrike'||e.kind==='cinder'){
   const ember=e.kind==='cinder',dx=e.x2-e.x,dy=e.y2-e.y,len=Math.hypot(dx,dy)||1,bend=Math.min(32,len*.2),cx=(e.x+e.x2)/2-dy/len*bend,cy=(e.y+e.y2)/2+dx/len*bend;
   c.save();c.globalCompositeOperation='source-over';c.globalAlpha=Math.min(1,(1-t)*2.5);
@@ -91,5 +98,5 @@ function form(c,p){
  const age=time-entry.time;if(p.game.reducedMotion||entry.time<0||age<0||age>.36)return;
  c.save();c.globalAlpha*=1-age/.36;c.strokeStyle=active?'#e3a0c8':'#c6b2e1';c.lineWidth=1.4;for(let i=0;i<6;i++){const a=i*TAU/6,rr=20+age*34;c.beginPath();c.moveTo(p.x+Math.cos(a)*rr,p.y-40+Math.sin(a)*rr*.6);c.lineTo(p.x+Math.cos(a)*(rr+5),p.y-40+Math.sin(a)*(rr+5)*.6);c.stroke();}c.restore();
 }
-N.Presentation={projectile,effect,boss,form,lunarMark,lunarOrbit};N.Appearance.projectile=projectile;
+N.Presentation={projectile,effect,boss,form,lunarMark,lunarOrbit,spellMarks};N.Appearance.projectile=projectile;
 })();

@@ -1,0 +1,75 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later
+Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
+(() => {
+  'use strict';const N=window.Nocturne;
+  // All state is target-local and serializable. Secondary damage never invokes
+  // the hit hook; no RNG, recursive chains, or dependence on graphics quality.
+  const limits=Object.freeze({arcaneStacks:3,arcaneTime:4,conductiveStacks:3,conductiveTime:3,lunarStacks:3,lunarTime:5,
+    soulScar:3,armorFracture:3,brittle:3,rooted:1,riftMark:1,crystal:3,reactionGate:.65,markGate:.12});
+  const stacks=['arcaneStacks','conductiveStacks','lunarStacks'];
+  const timers=Object.keys(limits).filter(k=>!stacks.includes(k));
+  const resistance=e=>e.boss?.35:e.elite?.75:1;
+  const owned=(p,id)=>id==='soulstorm'?p.level>=16:(p.weapons[id]||0)>0;
+  const active=(g,e)=>e.alive&&e.spawnDelay<=0&&g.player.progress.silenceTime<=0;
+  const near=(g,e,r,max)=>g.enemies.filter(t=>t!==e&&t.alive&&t.spawnDelay<=0&&N.dist2(t,e)<=r*r)
+    .sort((a,b)=>N.dist2(a,e)-N.dist2(b,e)||a.id-b.id).slice(0,max);
+  function visual(g,e,name,color,r=40){
+    if(g.combat.effects.active.filter(f=>f.kind==='spellReaction').length>=10)return;
+    g.combat.effect('spellReaction',e.x,e.y-12,0,0,r,color,.32);
+  }
+  function proc(g,e,id,scale,name,color,{radius=0,max=0}={}){
+    if(!active(g,e)||e.reactionGate>0||!owned(g.player,id))return false;
+    e.reactionGate=limits.reactionGate;
+    const damage=g.player.damage*scale*resistance(e);
+    e.hit(damage,false,0,0,id,true);
+    if(radius)for(const t of near(g,e,radius,max))t.hit(g.player.damage*scale*.5*resistance(t),false,0,0,id,true);
+    visual(g,e,name,color,radius||36);return true;
+  }
+  function stack(e,count,time){e[count]=Math.min(3,(e[count]||0)+1);e[time]=limits[time];return e[count];}
+  function consume(e,count,time){e[count]=e[time]=0;}
+  function lunar(g,e){
+    if(!active(g,e)||!owned(g.player,'orbit'))return;
+    if(stack(e,'lunarStacks','lunarTime')===3&&proc(g,e,'orbit',.75,'Moonburst','#d3c2ff',{radius:75,max:3}))consume(e,'lunarStacks','lunarTime');
+    else if(e.burn>0&&proc(g,e,'orbit',.45,'Searing Moon','#ffba9a'))consume(e,'lunarStacks','lunarTime');
+  }
+  function hit(g,e,id,crit){
+    const p=g.player;if(!active(g,e)||!owned(p,id))return;
+    // Existing projectiles may share a single frame; marks have a bounded cadence.
+    if(id==='bolt'){
+      if(e.arcaneTime<=0||!e.markGate){stack(e,'arcaneStacks','arcaneTime');e.markGate=.12;}
+      if(crit&&e.arcaneStacks>=3&&p.evolved('bolt')&&proc(g,e,id,.65,'Arcane Fracture','#e5ccff',{radius:65,max:3}))consume(e,'arcaneStacks','arcaneTime');
+      else if(e.soulScar>0&&owned(p,'lance')&&proc(g,e,id,.5,'Soul Fracture','#e5ccff'))e.soulScar=0;
+    }else if(id==='lightning'){
+      stack(e,'conductiveStacks','conductiveTime');
+      if((e.frozen>0||e.brittle>0)&&proc(g,e,id,.55,'Cryo-Conduction','#a8eafa',{radius:85,max:2})){e.brittle=0;return;}
+      if(e.conductiveStacks>=3&&p.evolved(id)&&proc(g,e,id,.65,'Overload','#c2f3ff',{radius:90,max:3})){consume(e,'conductiveStacks','conductiveTime');e.frozen=Math.max(e.frozen,e.boss?.04:.16);}
+    }else if(id==='nova'||id==='frostfall'||id==='glacier'){
+      e.brittle=3;if(id==='glacier')e.crystal=3;
+      if(e.conductiveTime>0&&owned(p,'lightning')&&proc(g,e,id,.45,'Cryo-Conduction','#b8efff',{radius:80,max:2}))consume(e,'conductiveStacks','conductiveTime');
+    }else if(id==='meteor'){
+      if(e.riftMark>0&&owned(p,'rift')&&proc(g,e,id,.9,'Singularity Impact','#ffc69a',{radius:90,max:4}))e.riftMark=0;
+      else if(e.lunarTime>0&&owned(p,'orbit')&&proc(g,e,id,.55,'Searing Moon','#ffc69a'))consume(e,'lunarStacks','lunarTime');
+    }else if(id==='lance'){
+      e.soulScar=3;if(p.evolved(id)&&e.arcaneStacks>=2&&owned(p,'bolt')&&proc(g,e,id,.5,'Soul Echo','#ddbdff',{radius:75,max:2}))consume(e,'arcaneStacks','arcaneTime');
+    }else if(id==='thorn'){
+      if((e.riftMark>0&&owned(p,'rift')||e.brittle>0)&&proc(g,e,id,.4,'Briar Lock','#b5e3ae'))e.rooted=Math.max(e.rooted,e.boss?.12:.7);
+    }else if(id==='rift'){
+      e.riftMark=1;
+      if(e.cinderFracture>0&&owned(p,'meteor')&&proc(g,e,id,.75,'Singularity Impact','#e8b9ff',{radius:85,max:3}))e.cinderFracture=0;
+    }else if(id==='cannon'){
+      e.armorFracture=3;
+      if((e.frozen>0||e.brittle>0)&&proc(g,e,id,.7,'Icebreaker','#c4e9ff',{radius:75,max:3}))e.brittle=0;
+    }else if(id==='burst'){
+      if(e.hp/e.maxHp<=.3&&proc(g,e,id,.7,'Execution Fan','#f4a6ac'))e.exposed=Math.max(e.exposed,1);
+      else if(e.frozen>0&&proc(g,e,id,.45,'Icebreaker','#e8d5ff'))e.brittle=0;
+    }else if(id==='rapid'){
+      if((e.frozen>0||e.crystal>0)&&proc(g,e,id,.4,'Frozen Barrage','#b7e8ff'))e.crystal=0;
+    }else if(id==='soulstorm'&&e.soulScar>0&&owned(p,'lance')&&proc(g,e,id,.55,'Soul Fracture','#e4b8e8'))e.soulScar=0;
+  }
+  function tick(e,dt){
+    for(const k of timers)e[k]=Math.max(0,(e[k]||0)-dt);
+    for(const [count,time] of [['arcaneStacks','arcaneTime'],['conductiveStacks','conductiveTime'],['lunarStacks','lunarTime']])if(!e[time])e[count]=0;
+  }
+  function valid(e){return Object.entries(limits).every(([k,v])=>e[k]===undefined||Number.isFinite(e[k])&&e[k]>=0&&e[k]<=v&&(!stacks.includes(k)||Number.isInteger(e[k])));}
+  N.SpellReactions={limits,fields:Object.keys(limits),hit,lunar,tick,valid,near,proc,init(e){for(const k of Object.keys(limits))e[k]=0;}};
+})();
