@@ -21,6 +21,17 @@ function projectile(c,b,g,hostile=false){
 function crescent(c,r,color){
  c.fillStyle=color;c.beginPath();c.arc(0,0,r,-1.15,1.15);c.quadraticCurveTo(-r*.72,0,r*Math.cos(-1.15),r*Math.sin(-1.15));c.closePath();c.fill();
 }
+function lunarOrbit(c,p,r,combat){
+ const active=combat.canUseWisps(),ward=active&&!p.ascension.pendingTrial&&!(p.progress.aegisTime>0&&p.progress.aegis>0);
+ const charge=1-N.clamp(combat.spellTimers.wispWard/N.wispWardInterval(p.weapons.orbit),0,1),strike=1-N.clamp(combat.spellTimers.wispStrike/N.wispInterval(p),0,1);
+ c.save();c.globalCompositeOperation='source-over';c.translate(p.x,p.y-12);
+ c.strokeStyle=active?'#a78cdb66':'#877d8e44';c.lineWidth=1.2;c.beginPath();c.ellipse(0,0,r,r*.78,0,0,TAU);c.stroke();
+ if(active&&strike>0){c.strokeStyle='#c9b8f599';c.lineWidth=2;c.beginPath();c.ellipse(0,0,r,r*.78,0,-Math.PI/2,-Math.PI/2+strike*TAU);c.stroke();}
+ if(ward&&charge>0){c.strokeStyle=charge>=1?'#b9edee':'#77acb388';c.lineWidth=charge>=1?2:1.3;
+  for(let i=0;i<4;i++){const start=i*TAU/4-.32;c.beginPath();c.arc(0,0,24,start,start+.64*charge);c.stroke();}
+ }
+ c.restore();
+}
 function lunarMark(c,e){
  if(!(e.lunarMark>0))return;
  c.save();c.globalCompositeOperation='source-over';c.translate(e.x,e.y-10);c.strokeStyle='#c9b8f5';c.lineWidth=1.6;
@@ -80,5 +91,5 @@ function form(c,p){
  const age=time-entry.time;if(p.game.reducedMotion||entry.time<0||age<0||age>.36)return;
  c.save();c.globalAlpha*=1-age/.36;c.strokeStyle=active?'#e3a0c8':'#c6b2e1';c.lineWidth=1.4;for(let i=0;i<6;i++){const a=i*TAU/6,rr=20+age*34;c.beginPath();c.moveTo(p.x+Math.cos(a)*rr,p.y-40+Math.sin(a)*rr*.6);c.lineTo(p.x+Math.cos(a)*(rr+5),p.y-40+Math.sin(a)*(rr+5)*.6);c.stroke();}c.restore();
 }
-N.Presentation={projectile,effect,boss,form,lunarMark};N.Appearance.projectile=projectile;
+N.Presentation={projectile,effect,boss,form,lunarMark,lunarOrbit};N.Appearance.projectile=projectile;
 })();

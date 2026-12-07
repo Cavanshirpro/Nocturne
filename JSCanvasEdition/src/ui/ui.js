@@ -171,8 +171,14 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       h['wave-status'].textContent=g.state==='shop'?'A MOMENT OF RESPITE':g.state==='paused'?'RITUAL PAUSED':g.sanctum?.phase==='waiting'?'SEEK FINAL SANCTUM':g.boss?.alive?g.boss.type==='overlord'?'OVERLORD HUNT':'WARDEN HUNT':g.biome().name.toUpperCase()+' · T'+N.Difficulty.current(g).effectiveWave;
       const plan=N.Difficulty.current(g);
       h['biome-name'].textContent=N.COVENS[p.coven].name.toUpperCase();h.performance.textContent=`${Math.round(Math.min(240,g.fps))} FPS · ${g.quality.toUpperCase()} · POWER ${plan.rating} · THREAT W${plan.effectiveWave}`;
-      const belt=Object.entries(N.WEAPONS).map(([id,w])=>`<span class="belt-spell ${p.weapons[id]?'learned':''} ${p.evolved(id)?'evolved':''}" title="${w.name}: ${p.weapons[id]?'rank '+p.weapons[id]:'not learned'}"><i>${w.icon}</i><small>${p.evolved(id)?'✦':p.weapons[id]||'—'}</small></span>`).join('');
-      if(h['spell-belt'].innerHTML!==belt)h['spell-belt'].innerHTML=belt;
+      const belt=Object.entries(N.WEAPONS).map(([id,w])=>`<span class="belt-spell ${id==='orbit'?'lunar-belt':''} ${p.weapons[id]?'learned':''} ${p.evolved(id)?'evolved':''}" title="${w.name}: ${p.weapons[id]?'rank '+p.weapons[id]:'not learned'}"><i>${w.icon}</i><small>${p.evolved(id)?'✦':p.weapons[id]||'—'}</small>${id==='orbit'&&p.weapons.orbit?'<span class="lunar-meters" aria-hidden="true"><b></b><b></b></span>':''}</span>`).join('');
+      if(this.beltMarkup!==belt){h['spell-belt'].innerHTML=belt;this.beltMarkup=belt;}
+       if(p.weapons.orbit){const belt=h['spell-belt'],timers=g.combat.spellTimers,active=g.combat.canUseWisps(),ward=active&&!p.ascension.pendingTrial&&!(p.progress.aegisTime>0&&p.progress.aegis>0);
+         belt.style.setProperty?.('--lunar-strike',`${100*N.clamp(1-timers.wispStrike/N.wispInterval(p),0,1)}%`);
+         belt.style.setProperty?.('--lunar-ward',`${100*N.clamp(1-timers.wispWard/N.wispWardInterval(p.weapons.orbit),0,1)}%`);
+         belt.dataset.lunarStrike=active?'active':'sealed';belt.dataset.lunarWard=ward?'active':'sealed';
+         const icon=belt.querySelector('.lunar-belt');if(icon)icon.title=`Moon Wisps · Strike ${active?(timers.wispStrike>0?timers.wispStrike.toFixed(1)+'s':'READY'):'SEALED'} · Ward ${ward?(timers.wispWard>0?timers.wispWard.toFixed(1)+'s':'READY'):'UNAVAILABLE'}`;
+       }
       const q=p.progress,a=N.SPECIALS[q.special],power=document.getElementById('power-hud');power.hidden=g.state!=='playing'&&g.state!=='paused';
       const boost=g.abilities.preview(),active=q.demonTime>0,button=document.getElementById('demon-button');
       document.getElementById('form-label').textContent=active?'DEMON WITCH':'DEMON ESSENCE';

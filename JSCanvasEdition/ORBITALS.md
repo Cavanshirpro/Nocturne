@@ -66,3 +66,7 @@ Walk/dash frame blending is limited to the final 30% of a frame interval so the 
 - The existing spell timer snapshot stores both new clocks; older saves receive defaults. Graphics quality and effect-pool saturation do not alter damage or protection.
 
 Run `node tests/run.mjs` for the Moon Wisps and Cinder Halo regressions.
+
+### Lunar combat readability
+
+Lavender crescents and enemy foot marks identify actual lunar strikes and contact slows; cyan segmented ward arcs and a repulsion wave identify a successful interception. Repulsion damages and pushes up to six nearby enemies using one shared rank-scaled damage budget. Bosses retain reduced knockback. The spell belt displays separate lavender strike and cyan ward recovery strips. The renderer uses bounded contact sparks and prioritizes strike/ward cues over generic cosmetic effects when the pool is full. The lunar slow marker is saved as an optional bounded enemy field; older saves remain valid.

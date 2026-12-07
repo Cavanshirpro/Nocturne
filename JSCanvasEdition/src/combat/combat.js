@@ -405,10 +405,11 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     draw(c){
       const p=this.game.player;c.save();c.globalCompositeOperation='lighter';
       if(p.weapons.orbit){
-        const count=Math.min(32,1+p.weapons.orbit),radius=N.wispRadius(p.weapons.orbit);c.strokeStyle=this.spellTimers.wispWard<=0&&this.canUseWisps()&&!p.ascension.pendingTrial&&!(p.progress.aegisTime>0&&p.progress.aegis>0)?'#c9b8f555':'#bcb1d022';c.lineWidth=1;c.beginPath();c.ellipse(p.x,p.y-12,radius,radius*.78,0,0,Math.PI*2);c.stroke();
+        const count=Math.min(32,1+p.weapons.orbit),radius=N.wispRadius(p.weapons.orbit);
+        N.Presentation.lunarOrbit(c,p,radius,this);
         for(let i=0;i<count;i++){
           const {x,y}=N.Orbitals.wispOrigin(p,i,count,this.wispPoint);
-          N.Orbitals.wisp(c,p,x,y);
+          N.Orbitals.wisp(c,p,x,y,count);
         }
       }
       for(const b of this.projectiles.active){

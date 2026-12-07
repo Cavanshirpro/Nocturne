@@ -202,3 +202,6 @@ input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #dfc4
 @media(pointer:coarse) and (max-height:520px) and (min-width:701px){
  #boss-hud{padding:6px 8px;line-height:10px}#boss-hud>div:first-child{font-size:8px;line-height:10px}#boss-phase{font-size:8px;line-height:10px}#boss-hud>.bar{height:5px}#boss-hud #guardian-ward{line-height:8px}#boss-hud #guardian-ward-text{display:block;line-height:8px;font-size:7px}
 }
+
+/* Moon Wisps: lavender strike recovery, cyan ward recovery. */
+.lunar-belt .lunar-meters{position:absolute;left:3px;right:3px;bottom:2px;display:grid;gap:2px;pointer-events:none}.lunar-meters b{height:2px;background:#77708055;display:block}.lunar-meters b:first-child{background:linear-gradient(to right,#c9b8f5 var(--lunar-strike,0%),#77708055 0)}.lunar-meters b:last-child{background:linear-gradient(to right,#a8e5e9 var(--lunar-ward,0%),#77708055 0)}#spell-belt[data-lunar-strike=sealed] .lunar-meters b:first-child,#spell-belt[data-lunar-ward=sealed] .lunar-meters b:last-child{opacity:.25}
