@@ -148,7 +148,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       if(this.trait==='mending'&&this.lastHit<=0)this.hp=Math.min(this.maxHp,this.hp+this.maxHp*.012*dt);
       this.flash=Math.max(0,this.flash-dt);this.hitSquash=Math.max(0,this.hitSquash-dt);this.castTimer=Math.max(0,this.castTimer-dt);
       if(this.frozen<=0)this.phase+=dt*5;
-      this.slow=Math.max(0,this.slow-dt);this.frozen=Math.max(0,this.frozen-dt);
+      this.slow=Math.max(0,this.slow-dt);this.frozen=Math.max(0,this.frozen-dt);this.lunarMark=Math.max(0,(this.lunarMark||0)-dt);
       if(this.burn>0){
         this.burn-=dt;this.burnTick-=dt;
         if(this.burnTick<=0){this.burnTick=.4;this.hit(this.burnDamage,false,0,0,this.burnSource);if(!this.alive)return;}
@@ -272,7 +272,8 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         const trait=N.ENEMY_TRAITS[this.trait];c.fillStyle=this.tier==='veteran'?'#ecd09e':this.tier==='fodder'?'#9ea99f':trait.color;c.textAlign='center';c.font='9px Arial';c.fillText(`L${N.fmt(this.level)}${trait.icon?' '+trait.icon:''}`,this.x,this.y-82*s);
       }
       if(this.terrified){c.fillStyle='#e8b0d6';c.font='bold 13px Georgia';c.textAlign='center';c.fillText('FEAR',this.x,this.y-105*s);}
-      if(this.slow>0){c.strokeStyle='#b4deeb99';c.beginPath();c.arc(this.x,this.y-20,21,0,Math.PI*2);c.stroke();}
+      N.Presentation.lunarMark(c,this);
+      if(this.slow>0&&!(this.lunarMark>0)){c.strokeStyle='#b4deeb99';c.beginPath();c.arc(this.x,this.y-20,21,0,Math.PI*2);c.stroke();}
       if(this.burn>0){c.fillStyle='#e7a377';c.beginPath();c.arc(this.x+9,this.y-38,3,0,Math.PI*2);c.fill();}
       if(this.windup>0){
         if(this.type==='hound'){

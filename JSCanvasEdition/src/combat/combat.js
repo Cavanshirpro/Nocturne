@@ -87,6 +87,22 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     effect(kind,x,y,x2,y2,radius,color,duration=.32){
       const e=this.effects.acquire();if(e)Object.assign(e,{kind,x,y,x2,y2,radius,color,life:duration,total:duration,seed:N.fxRand(0,Math.PI*2)});
     }
+    lunarEffect(kind,x,y,x2,y2,radius,color,duration){
+      const active=this.effects.active;
+      if(kind==='wispContact'&&active.filter(e=>e.kind===kind).length>=8)return;
+      let e=this.effects.acquire();
+      if(!e&&kind!=='wispContact'){
+        const score=k=>k==='wispWard'||k==='wispPulse'?3:k==='wispStrike'||k==='cinder'?2:k==='wispContact'?1:0;
+        const wanted=score(kind);let index=-1,priority=Infinity,life=Infinity;
+        for(let i=0;i<active.length;i++){const p=score(active[i].kind);if(p<wanted&&(p<priority||p===priority&&active[i].life<life)){index=i;priority=p;life=active[i].life;}}
+        if(index>=0){this.effects.release(index);e=this.effects.acquire();}
+      }
+      if(e)Object.assign(e,{kind,x,y,x2,y2,radius,color,life:duration,total:duration,seed:0});
+    }
+    markWisp(e,seconds){
+      if(!e.alive)return;
+      e.slow=Math.max(e.slow,seconds);e.lunarMark=Math.max(e.lunarMark||0,seconds);
+    }
     ghost(player){
       if(this.game.reducedMotion)return;
       const r=this.remnants.acquire();if(r)Object.assign(r,{kind:'ghost',x:player.x,y:player.y,frame:player.walkFrame,facing:player.facing,life:.24,total:.24,vx:0,vy:0});
@@ -131,7 +147,8 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         this.game.hash.query(x-65,y-65,x+65,y+65,this.areaCandidates);
         for(const e of this.areaCandidates)if(e.alive&&e.spawnDelay<=0&&(e.x-x)**2+(e.y-12-y)**2<(e.radius+19)**2&&(this.wispHits.get(e.id)??-1)<=this.game.time){
           this.wispHits.set(e.id,this.game.time+W.contactCooldown);this.spellHit(e,(W.contactDamage+W.contactPerRank*rank)*logical/count,'orbit');
-          if(e.alive)e.slow=Math.max(e.slow,e.boss?.18:.8);
+          this.markWisp(e,e.boss?.18:.8);
+          this.lunarEffect('wispContact',x,y,e.x,e.y-12,Math.min(36,e.radius+10),'#bdaaff',.34);
           this.sound('orbit',e.x);
           if(p.evolved('orbit')&&e.alive){N.applyBurn(e,2,p.damage*.16,'orbit');}
         }
@@ -151,11 +168,11 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       const power=(W.strikeDamage+W.strikePerRank*rank)*N.wispPower(rank)/count,wisps=Math.min(32,1+rank);
       for(let i=0;i<count;i++){
         const e=targets[i],o=N.Orbitals.wispOrigin(p,Math.floor(i*wisps/count),wisps,this.wispPoint);
-        this.effect('wispStrike',o.x,o.y,e.x,e.y-12,0,'#c9b8f5',.22);
+        this.lunarEffect('wispStrike',o.x,o.y,e.x,e.y-12,Math.min(36,e.radius+9),'#c9b8f5',.42);
         this.spellHit(e,power,'orbit');
-        if(e.alive)e.slow=Math.max(e.slow,e.boss?.15:.7);
+        this.markWisp(e,e.boss?.15:.7);
       }
-      this.sound('orbit',targets[0].x);return true;
+      this.sound('lunarStrike',targets[0].x);return true;
     }
     wispWard(b,ox,oy){
       const p=this.game.player;
@@ -166,8 +183,22 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       const x=p.x,y=p.y-12,dx=b.x-ox,dy=b.y-oy,len=dx*dx+dy*dy;
       const t=len?N.clamp(((x-ox)*dx+(y-oy)*dy)/len,0,1):0;
       this.spellTimers.wispWard=N.wispWardInterval(p.weapons.orbit);
-      this.effect('wispWard',ox+dx*t,oy+dy*t,x,y,23,'#d4c4ff',.32);
-      this.sound('orbit',x);return true;
+      this.lunarEffect('wispWard',ox+dx*t,oy+dy*t,x,y,28,'#b9edee',.48);
+      this.wispRepulse();this.sound('lunarWard',x);return true;
+    }
+    wispRepulse(){
+      const g=this.game,p=g.player,rank=p.weapons.orbit,W=N.MOON_WISPS,radius=N.wispWardRadius(rank),targets=this.haloTargets;
+      this.lunarEffect('wispPulse',p.x,p.y-12,0,0,radius,'#a8e5e9',.5);
+      targets.length=0;g.hash.query(p.x-radius,p.y-radius,p.x+radius,p.y+radius,this.areaCandidates);
+      for(const e of this.areaCandidates)if(e.alive&&e.spawnDelay<=0&&N.dist2(p,e)<=radius*radius)targets.push(e);
+      targets.sort((a,b)=>N.dist2(p,a)-N.dist2(p,b)||a.id-b.id);
+      const count=Math.min(6,targets.length);if(!count)return;
+      const power=(W.wardDamage+W.wardPerRank*rank)*N.wispPower(rank)/count;
+      for(let i=0;i<count;i++){
+        const e=targets[i],dx=e.x-p.x,dy=e.y-p.y,len=Math.hypot(dx,dy)||1,roll=N.critRoll(p);
+        e.hit(p.damage*power*roll.multiplier,roll.crit,dx/len*1.6,dy/len*1.6,'orbit');
+        this.markWisp(e,e.boss?.18:.8);
+      }
     }
     cinderHalo(casts=1){
       const g=this.game,p=g.player,rank=p.weapons.orbit,C=N.CINDER_HALO;
@@ -180,7 +211,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       const weight=logical/count*casts,wisps=Math.min(32,1+rank);
       for(let i=0;i<count;i++){
         const e=targets[i],origin=N.Orbitals.wispOrigin(p,Math.floor(i*wisps/count),wisps,this.wispPoint);
-        this.effect('cinder',origin.x,origin.y,e.x,e.y-12,0,'#f1b075',.28);
+        this.lunarEffect('cinder',origin.x,origin.y,e.x,e.y-12,Math.min(36,e.radius+9),'#f1b075',.38);
         this.spellHit(e,(C.damage+C.damagePerRank*rank)*weight,'orbit');
         if(e.alive)N.applyBurn(e,C.burnSeconds,p.damage*C.burnDamage*weight,'orbit');
       }

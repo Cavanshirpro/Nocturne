@@ -71,3 +71,26 @@ test('silence freezes the base strike clock rather than queuing an extra attack'
   g.combat.update(10);assert.equal(e.hp,e.maxHp);assert.equal(g.combat.spellTimers.wispStrike,.65);
   g.player.progress.silenceTime=0;g.combat.update(.1);assert.equal(e.hp,e.maxHp);
 });
+
+test('ward repulsion damages and pushes nearby enemies only',()=>{
+  const {N,g}=setup(),near=foe(N,g,65),far=foe(N,g,220),p=g.player;
+  assert.ok(g.combat.wispWard({x:p.x,y:p.y-12,damage:10},p.x-40,p.y-12));
+  assert.ok(near.hp<near.maxHp&&near.knockX>0&&near.lunarMark>0);assert.equal(far.hp,far.maxHp);
+  assert.ok(g.combat.effects.active.some(e=>e.kind==='wispPulse'));
+  assert.ok(g.combat.effects.active.some(e=>e.kind==='wispWard'));
+});
+test('lunar visuals survive a saturated cosmetic pool and marks survive snapshots',()=>{
+  const {N,g,create}=setup(),e=foe(N,g,220);
+  for(let i=0;i<80;i++)g.combat.effect('ring',0,0,0,0,10,'#ffffff',1);
+  assert.ok(g.combat.wispStrike());assert.ok(g.combat.effects.active.some(e=>e.kind==='wispStrike'));
+  assert.ok(e.lunarMark>0);assert.equal(g.combat.effects.active.length,80);
+  g.checkpoint('wave');const restored=create();assert.ok(restored.continueRun());assert.equal(restored.enemies[0].lunarMark,e.lunarMark);
+  const w=N.captureWorld(g);w.enemies[0].lunarMark=2;assert.equal(N.validWorld(w),false);
+});
+test('contact cues stay bounded without dropping actual slows',()=>{
+  const {N,g}=setup(64),p=g.player;
+  for(let i=0;i<32;i++){const o=N.Orbitals.wispOrigin(p,i,32);foe(N,g,o.x,o.y+12);}
+  g.combat.updateWisps();assert.ok(g.enemies.filter(e=>e.lunarMark>0).length>8);
+  assert.ok(g.combat.effects.active.filter(e=>e.kind==='wispContact').length<=8);
+  for(const quality of ['low','high']){g.quality=quality;g.reducedMotion=quality==='low';g.draw();}
+});

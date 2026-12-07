@@ -9,7 +9,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
   const N=window.Nocturne;
   const ENEMY_FIELDS=['x','y','id','maxHp','hp','speed','damage','radius','scale','xp','gold','flash','knockX','knockY','phase','gait','hitSquash','castTimer','slow','frozen','burn','burnTick','burnDamage','attackTimer','windup','charge','chargeX','chargeY','attackCount','spawnDelay'];
   const EXTRA_ENEMY_FIELDS=['level','exposed','lastHit'];
-  const SPELL_MARK_FIELDS=['focusStacks','focusGate','focusWindow','focusLock','cinderFracture'];
+  const SPELL_MARK_FIELDS=['focusStacks','focusGate','focusWindow','focusLock','cinderFracture','lunarMark'];
   const PLAYER_TRANSIENT=['invulnerable','walk','dashRemaining','dashTimer','dashX','dashY','lastX','lastY'];
   const SHOT_FIELDS=['x','y','vx','vy','damage','life','radius'];
   const HAZARD_FIELDS=['x','y','radius','delay','damage','duration','age'];
@@ -39,7 +39,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     if(!finite(w.spellTimers,['lightning','nova']))return false;
     if(!Array.isArray(w.enemies)||w.enemies.length>320||!w.enemies.every(e=>finite(e,ENEMY_FIELDS)&&['slime','skeleton','gargoyle','hound','cultist','warden','wraith','reaper','overlord'].includes(e.type)&&typeof e.elite==='boolean'&&e.hp>0&&e.hp<=e.maxHp&&e.radius>0&&e.damage>=0&&e.speed>=0&&Number.isSafeInteger(e.id)&&e.id>0&&e.id<=w.nextId))return false;
     if(w.enemies.some(e=>e.level!==undefined&&(!Number.isSafeInteger(e.level)||e.level<1||!['fodder','regular','veteran','warden','overlord','minion'].includes(e.tier)||!Object.hasOwn(N.ENEMY_TRAITS,e.trait)||!finite(e,EXTRA_ENEMY_FIELDS)||!N.SPELL_IDS.includes(e.burnSource))))return false;
-    if(w.enemies.some(e=>SPELL_MARK_FIELDS.some(k=>e[k]!==undefined&&(!Number.isFinite(e[k])||e[k]<0||e[k]>({focusStacks:4,focusGate:.12,focusWindow:1.2,focusLock:2,cinderFracture:2.5}[k])))||e.focusStacks!==undefined&&!Number.isInteger(e.focusStacks)))return false;
+    if(w.enemies.some(e=>SPELL_MARK_FIELDS.some(k=>e[k]!==undefined&&(!Number.isFinite(e[k])||e[k]<0||e[k]>({focusStacks:4,focusGate:.12,focusWindow:1.2,focusLock:2,cinderFracture:2.5,lunarMark:.8}[k])))||e.focusStacks!==undefined&&!Number.isInteger(e.focusStacks)))return false;
     if(w.enemies.some(e=>e.guardian!==undefined&&!N.FinalGuardian.valid(e.guardian,e)))return false;
     if(w.enemies.some(e=>e.tactics!==undefined&&!N.Warfare.validTactics(e.tactics)||e.summonedBy!==undefined&&(!Number.isSafeInteger(e.summonedBy)||e.summonedBy<=0||e.summonedBy>w.nextId||![1,2].includes(e.summonDepth))))return false;
     if(w.enemies.filter(e=>e.guardian).length>1||w.enemies.some(e=>e.guardian&&w.sanctum?.bossId!==e.id))return false;

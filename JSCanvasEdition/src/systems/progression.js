@@ -10,7 +10,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
   N.SPELL_IDS=['bolt','orbit','lightning','nova','meteor','lance','thorn','rift','rapid','cannon','burst','glacier'];
   N.WEAPONS=Object.freeze({
     bolt:{name:'Arcane Bolt',icon:'✧',color:'#eee5ff',unlock:1,evolution:'Shattered Moon',relic:'mirror',text:'Targets within 430 units. Orbs travel 490 units. Projectile speed also expands range; multicast has no count ceiling.',evolved:'Orbs pierce +1 foe; critical hits explode for 45% damage within 70 units.'},
-    orbit:{name:'Moon Wisps',icon:'☽',color:'#e8ba93',unlock:1,evolution:'Cinder Halo',relic:'cinder',text:'Wisps damage and slow nearby foes, lash distinct targets at medium range, and intercept one incoming projectile per ward cooldown. Ranks improve damage, coverage and recovery.',evolved:'Retains lunar strikes and projectile ward, adds contact ignition and independent long-range ember volleys. Ember volleys distribute their damage over up to six targets and ignite for 3s.'},
+    orbit:{name:'Moon Wisps',icon:'☽',color:'#e8ba93',unlock:1,evolution:'Cinder Halo',relic:'cinder',text:'Wisps damage and slow nearby foes, lash distinct targets at medium range, and intercept one incoming projectile per ward cooldown, releasing a damaging repulsion pulse. Ranks improve damage, coverage and recovery.',evolved:'Retains lunar strikes and projectile ward, adds contact ignition and independent long-range ember volleys. Ember volleys distribute their damage over up to six targets and ignite for 3s.'},
     lightning:{name:'Chain Lightning',icon:'ϟ',color:'#b6e4ec',unlock:1,evolution:'Thunder Crown',relic:'conductor',text:'Starts within 390 + 18 per additional rank units, chains 170 + 10 per additional rank units to 2 + rank enemies.',evolved:'Two more jumps, 210-unit chains and a short stun.'},
     nova:{name:'Frost Nova',icon:'❄',color:'#b6d6ef',unlock:1,evolution:'Absolute Winter',relic:'permafrost',text:'Slowing pulse within 100 + 17 per rank units.',evolved:'Normal enemies freeze for 0.5s; Wardens resist the freeze.'},
     meteor:{name:'Ember Meteor',icon:'☄',color:'#f0ac7e',unlock:4,evolution:'Solar Ruin',relic:'sunstone',text:'Marks a foe within 370 + 12 per additional rank units. After 0.65s, a meteor strikes a 65 + 7 per rank area. Survivors suffer Cinder Fracture: +8% damage taken for 2.5s.',evolved:'The impact ignites survivors for 3s and leaves a second shockwave.'},
@@ -23,7 +23,8 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     rift:{name:'Abyss Rift',icon:'◉',color:'#aaadee',unlock:14,evolution:'Event Horizon',relic:'voidglass',text:'A 2.2s vortex within 350 units pulls enemies inward and pulses every 0.5s.',evolved:'The closing vortex detonates. Wardens resist its pull.'}
   });
   // Mechanical limits constrain coverage and cadence, not rank or damage growth.
-  N.MOON_WISPS=Object.freeze({contactCooldown:.55,contactDamage:.65,contactPerRank:.12,strikeDamage:.8,strikePerRank:.14,maxTargets:6});
+  N.MOON_WISPS=Object.freeze({contactCooldown:.55,contactDamage:.65,contactPerRank:.12,strikeDamage:.8,strikePerRank:.14,maxTargets:6,wardDamage:.55,wardPerRank:.08});
+  N.wispWardRadius=rank=>Math.min(180,95+8*Math.sqrt(rank));
   N.wispRadius=rank=>70+4*Math.min(20,rank);
   N.wispRange=rank=>Math.min(420,250+14*Math.sqrt(rank));
   N.wispTargets=rank=>Math.min(N.MOON_WISPS.maxTargets,1+Math.floor(Math.log2(Math.max(1,rank))));

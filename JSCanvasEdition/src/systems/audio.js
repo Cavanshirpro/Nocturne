@@ -95,6 +95,8 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     lightning:{gap:.18,notes:[{noise:true,cut:1200,d:.085,g:.025},{f:290,to:110,wave:'triangle',d:.2,g:.045},{f:870,to:440,d:.12,g:.02}]},
     nova:{gap:.2,notes:[{noise:true,cut:1600,d:.13,g:.018},{f:940,to:320,d:.38,g:.045},{f:1410,to:640,d:.25,g:.025,at:.035}]},
     orbit:{gap:.12,notes:[{f:520,to:340,d:.1,g:.032}]},
+    lunarStrike:{gap:.18,notes:[{f:880,to:587,d:.16,g:.035},{f:1320,to:880,d:.13,g:.018,at:.025}]},
+    lunarWard:{gap:.3,priority:2,notes:[{f:294,to:147,wave:'triangle',d:.22,g:.052},{f:1174,to:1568,d:.18,g:.026,at:.035}]},
     meteor:{gap:.3,notes:[{f:160,to:44,wave:'triangle',d:.36,g:.065},{f:480,to:120,d:.18,g:.025}]},
     lance:{gap:.18,notes:[{f:440,to:1320,d:.16,g:.032},{f:880,to:660,d:.24,g:.027,at:.04}]},
     thorn:{gap:.25,notes:[{f:330,to:390,d:.2,g:.03},{f:495,to:580,d:.18,g:.02,at:.06}]},
