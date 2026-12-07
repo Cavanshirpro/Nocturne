@@ -23,3 +23,22 @@ test('guide and Canvas overlay read the same ward, countdown and window without 
  assert.match(A.instruction(g),/PRESS E NOW/);A.draw(g,context);A.guardForeground(g,context);assert.equal(JSON.stringify(p.ascension.pendingTrial),before);
 });
 test('ordinary Aegis behavior is unchanged outside guard stage',()=>{const {g,p,A}=setup();p.ascension.pendingTrial=null;assert.equal(A.guardState(g),null);assert.equal(g.abilities.shield(),true);assert.equal(p.progress.aegisRemaining,8);});
+
+test('missed timing, depleted shield and leaving the ward retain distinct failure reasons',()=>{
+ for(const [mode,reason] of [['late',/not cast inside/],['expired',/expired/],['outside',/left the ward/]]){
+  const {g,p,A,a,w}=setup();p.x=w.x;p.y=w.y;a.time=3.1;
+  if(mode!=='late')assert.ok(g.abilities.shield());
+  if(mode==='expired')p.progress.aegis=0;
+  if(mode==='outside')p.x=w.x+100;
+  a.time=3.99;A.update(g,.02);
+  assert.equal(p.ascension.lastTrial.outcome,'failed');assert.match(p.ascension.lastTrial.reason,reason);
+ }
+});
+test('Aegis pulse HUD exposes only the valid action and resets outside the stage',()=>{
+ const {N,g,p,A,a,w,elements}=setup();g.cycle.phase='INTERMISSION';
+ p.x=w.x;p.y=w.y;a.time=3.1;N.WaveUI.update(g);
+ assert.equal(elements.get('guard-pulse-action').textContent,'PRESS E NOW');
+ assert.equal(elements.get('guard-pulse-hud').hidden,false);
+ assert.ok(g.abilities.shield());N.WaveUI.update(g);assert.match(elements.get('guard-pulse-action').textContent,/HOLD POSITION/);
+ p.ascension.pendingTrial=null;N.WaveUI.update(g);assert.equal(elements.get('guard-pulse-hud').hidden,true);
+});

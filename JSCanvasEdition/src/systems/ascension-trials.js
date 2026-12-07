@@ -19,7 +19,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
     return [t.trial,Object.freeze({id:t.trial,tierId:t.id,name:first?'First Ember':t.name+' · '+t.power.name,implemented:true,duration,
       distance:0,dashes:0,turns:0,leg:140+n*6,stages,arenaRadius:440,
       warningEvery:first?4:Math.max(2.5,4-n*.1),warningDelay:first?1.2:Math.max(.8,1.25-n*.025),radius:first?50:50+n*2,
-      description:stages.map(p=>p.benchmark?p.name+' (5× normal boss attack budget)':p.name+' ('+p.count+' objectives, '+p.limit+'s)').join(' → ')+'. Stay in the arena. Capture seals, aim charged rituals at the marked core, and time Aegis to the pulse. Defeat the Legion and its commander with real spells and three integrity charges. Guardians alternate attacks with exposed counter windows; stay inside the shrinking arena at higher ranks. No XP, gold or loot.'
+      description:stages.map(p=>p.benchmark?p.name+' (5× normal boss attack budget)':p.name+' ('+p.count+' objectives, '+p.limit+'s)').join(' → ')+'. Stay in the arena. Capture seals, aim charged rituals at the marked core, and enter each blue ward, press E in the final 1.2 seconds, then stay inside until the Aegis pulse lands. Defeat the Legion and its commander with real spells and three integrity charges. Guardians alternate attacks with exposed counter windows; stay inside the shrinking arena at higher ranks. No XP, gold or loot.'
     })];
   })));
   const GUARD_WINDOW=1.2,GUARD_INTERVAL=10;
@@ -155,7 +155,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
       if(!a)return this.finish(g,'failed','Trial state missing. Retry the ordeal.');
     },
     drawGuard(g,c){
-      const d=this.guardState(g);if(!d)return;const w=d.ward,p=g.player,r=w.radius,armed=d.code==='armed',color=armed?'#a6e7be':d.canCast?'#ffd39a':'#a5e1ff',fraction=N.clamp(1-d.left/d.cycleTime,0,1),still=g.reducedMotion;
+      const d=this.guardState(g);if(!d)return;const w=d.ward,r=w.radius,armed=d.code==='armed',color=armed?'#a6e7be':d.canCast?'#ffd39a':'#a5e1ff',fraction=N.clamp(1-d.left/d.cycleTime,0,1),still=g.reducedMotion;
       c.save();c.globalCompositeOperation='source-over';c.fillStyle=armed?'#83cfaa22':d.canCast?'#eab46c20':'#7bc8e91c';c.strokeStyle=color;c.lineWidth=2.5;
       c.beginPath();c.arc(w.x,w.y,r,0,TAU);c.fill();c.stroke();
       c.strokeStyle=color+'77';c.lineWidth=1;c.beginPath();c.arc(w.x,w.y,r+11,0,TAU);c.stroke();
@@ -164,7 +164,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
       c.strokeStyle=color+'99';c.lineWidth=2;c.beginPath();c.arc(w.x,w.y,Math.max(8,r*(1-.84*fraction)),0,TAU);c.stroke();
       c.translate(w.x,w.y);c.strokeStyle=color;c.fillStyle='#172934';c.lineWidth=2;
       c.beginPath();c.moveTo(0,-20);c.lineTo(17,-13);c.lineTo(14,6);c.quadraticCurveTo(9,16,0,22);c.quadraticCurveTo(-9,16,-14,6);c.lineTo(-17,-13);c.closePath();c.fill();c.stroke();
-      if(armed){c.beginPath();c.moveTo(-8,0);c.lineTo(-2,6);c.lineTo(9,-7);c.stroke();}else{c.font='bold 18px Arial';c.textAlign='center';c.fillStyle=color;c.fillText('E',0,6);}
+      if(armed){c.beginPath();c.moveTo(-8,0);c.lineTo(-2,6);c.lineTo(9,-7);c.stroke();}else if(d.canCast){c.font='bold 18px Arial';c.textAlign='center';c.fillStyle=color;c.fillText('E',0,6);}else{c.lineWidth=1.5;c.beginPath();c.moveTo(0,-9);c.lineTo(0,0);c.lineTo(7,4);c.stroke();c.beginPath();c.arc(0,0,12,0,TAU);c.stroke();}
       if(!still){c.strokeStyle=color+'70';c.lineWidth=1;for(let i=0;i<4;i++){const a=i*TAU/4+fraction*.4;c.beginPath();c.arc(0,0,r-5,a,a+.22);c.stroke();}}
       c.restore();
     },
