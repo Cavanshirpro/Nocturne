@@ -527,7 +527,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
           c.restore();
         }
       }
-      for(const e of this.hostileFX.active)N.HostileFX.effect(c,e,this.game);
+      for(const e of this.hostileFX.active)if(e.kind==='enemyLance'||this.game.visible(e.x,e.y,e.radius+80))N.HostileFX.effect(c,e,this.game);
       for(const part of this.particles.active){
         const t=Math.max(0,part.life/part.total);c.globalAlpha=t;c.fillStyle=part.color;
         if(part.style==='frost'){

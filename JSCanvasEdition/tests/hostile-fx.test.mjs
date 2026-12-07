@@ -29,3 +29,22 @@ test('hostile cosmetic pool is independent, bounded and cleared on retry',()=>{
  for(let i=0;i<100;i++)g.combat.enemyEffect('shotImpact',0,0,18,.3);
  assert.equal(g.combat.hostileFX.active.length,64);assert.equal(g.combat.effects.active.length,80);g.combat.clear();assert.equal(g.combat.hostileFX.active.length,0);
 });
+
+test('all hostile fields and cast effects draw finite geometry without changing combat state',()=>{
+ const {N,create}=createHarness(),g=create();g.reset();g.visible=()=>true;
+ for(const [kind,options] of [['circle',{meteor:true}],['circle',{vfx:'reaper'}],['circle',{vfx:'volatile'}],['ring',{kind:'ring',inner:80,angle:.5,gap:1}],['seal',{kind:'seal'}]])g.combat.hazard(0,0,140,1,10,.3,options);
+ let depth=0;const c=new Proxy({save(){depth++},restore(){depth--}},{get:(o,k)=>k in o?o[k]:(...a)=>{for(const x of a)if(typeof x==='number')assert.ok(Number.isFinite(x),String(k));},set:(o,k,v)=>(o[k]=v,true)});
+ for(const age of [.2,.9,1.1])for(const quality of ['low','high'])for(const reducedMotion of [false,true]){
+  g.quality=quality;g.reducedMotion=reducedMotion;for(const h of g.combat.hazards.active)h.age=age;
+  const before=JSON.stringify(N.captureWorld(g));N.Fields.draw(g,c);N.Fields.foreground(g,c);
+  assert.equal(depth,0);assert.equal(JSON.stringify(N.captureWorld(g)),before);
+ }
+ for(const kind of ['enemySlash','enemyLance','enemyPortal','fieldImpact'])g.combat.enemyEffect(kind,0,0,120,.4,{angle:.5,sweep:1.5,x2:150,y2:20,fieldKind:'ring',inner:60,gap:1,vfx:'ring'});
+ for(const e of g.combat.hostileFX.active)assert.ok(N.HostileFX.effect(c,e,g));assert.equal(depth,0);
+});
+test('hazard impact is emitted once at the real activation boundary and never changes collision geometry',()=>{
+ const {N,create}=createHarness(),g=create();g.reset();g.combat.cooldown=99;g.combat.hazard(300,0,60,1,10,.3,{meteor:true});
+ const h=g.combat.hazards.active[0];g.combat.update(.9);assert.equal(g.combat.hostileFX.active.length,0);
+ g.combat.update(.11);assert.equal(g.combat.hostileFX.active.filter(e=>e.kind==='fieldImpact').length,1);assert.equal(h.radius,60);
+ g.combat.update(.05);assert.equal(g.combat.hostileFX.active.filter(e=>e.kind==='fieldImpact').length,1);
+});

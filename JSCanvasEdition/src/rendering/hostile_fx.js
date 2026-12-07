@@ -97,6 +97,64 @@ function fieldImpact(c,e,g){
  if(!still){c.beginPath();for(let i=0;i<(g.quality==='low'?4:8);i++){const q=i*TAU/(g.quality==='low'?4:8),k=r*(.25+.55*t);c.moveTo(e.x+Math.cos(q)*k,e.y+Math.sin(q)*k);c.lineTo(e.x+Math.cos(q+.03)*k*1.2,e.y+Math.sin(q+.03)*k*1.2);}c.stroke();}}
  c.restore();
 }
-function effect(c,e,g){if(e.kind==='shotImpact'){impact(c,e,g);return true;}if(e.kind==='fieldImpact'){fieldImpact(c,{...e,kind:e.fieldKind},g);return true;}return false;}
-N.HostileFX={styles,fieldStyles,projectileStyle,projectile,projectiles,field,falling,effect,clamp,arc,shape};
+function slash(c,e,g){
+ const t=clamp(1-e.life/e.total),a=e.angle-e.sweep/2,b=e.angle+e.sweep/2,r=e.radius,still=g.reducedMotion;
+ c.save();c.globalCompositeOperation='source-over';c.globalAlpha=(1-t)*.85;
+ const end=still?b:a+(b-a)*clamp(t*3+.25);
+ c.fillStyle='#b3446235';c.beginPath();c.arc(e.x,e.y,r,a,end);c.arc(e.x,e.y,r*.72,end,a,true);c.closePath();c.fill();
+ c.strokeStyle='#f3a4b2';c.lineWidth=5*(1-t)+1;arc(c,e.x,e.y,r,a,end);
+ c.strokeStyle='#fff0cd';c.lineWidth=1.5;arc(c,e.x,e.y,r*.93,a,end);
+ if(!still){c.strokeStyle='#f1b5a6';c.lineWidth=1.4;c.beginPath();for(let i=0;i<(g.quality==='low'?3:7);i++){const q=a+(end-a)*(i+.5)/(g.quality==='low'?3:7);c.moveTo(e.x+Math.cos(q)*r*.74,e.y+Math.sin(q)*r*.74);c.lineTo(e.x+Math.cos(q+.05)*r*.92,e.y+Math.sin(q+.05)*r*.92);}c.stroke();}
+ c.restore();
+}
+function lance(c,e,g){
+ const t=clamp(1-e.life/e.total),dx=e.x2-e.x,dy=e.y2-e.y,len=Math.hypot(dx,dy)||1,still=g.reducedMotion;
+ c.save();c.globalCompositeOperation='source-over';c.globalAlpha=(1-t)*.9;c.translate(e.x,e.y);c.rotate(Math.atan2(dy,dx));
+ c.fillStyle='#a543683f';c.fillRect(0,-e.radius,len,e.radius*2);
+ c.fillStyle='#eaa5c5';c.fillRect(0,-Math.max(1,e.radius*.38*(1-t)),len,Math.max(2,e.radius*.76*(1-t)));
+ c.strokeStyle='#fff0e5';c.lineWidth=1.7;c.beginPath();c.moveTo(0,0);c.lineTo(len,0);c.stroke();
+ if(!still){const n=g.quality==='low'?4:9;c.strokeStyle='#f8c9d3';c.lineWidth=1.2;c.beginPath();for(let i=0;i<n;i++){const x=len*((i/n+t*.6)%1),w=Math.min(15,len*.03);c.moveTo(Math.max(0,x-w),-e.radius*.6);c.lineTo(x,0);c.lineTo(Math.max(0,x-w),e.radius*.6);}c.stroke();}
+ c.restore();
+}
+function portal(c,e,g){
+ const t=clamp(1-e.life/e.total),r=e.radius,d=e.style==='crossfire'?styles.crossfire:styles.soulring,still=g.reducedMotion;
+ c.save();c.globalCompositeOperation='source-over';c.globalAlpha=(1-t)*.8;c.translate(e.x,e.y);
+ c.strokeStyle=d.rim;c.lineWidth=2;arc(c,0,0,r*(still?.8:.4+.6*t));c.strokeStyle=d.core;c.lineWidth=1.2;
+ for(let i=0;i<(g.quality==='low'?4:8);i++){const a=i*TAU/(g.quality==='low'?4:8)+(still?0:t*1.1),rr=r*(.45+.4*t);c.save();c.rotate(a);shape(c,[[rr-6,0],[rr,-4],[rr+6,0],[rr,4]],null,d.core);c.restore();}
+ c.restore();
+}
+function charge(c,e){
+ const g=e.game,still=g.reducedMotion;if(e.type!=='hound'||e.terrified)return;
+ const angle=Math.atan2(e.chargeY,e.chargeX),r=e.radius,dist=(370+e.level*3)*.44;
+ c.save();c.globalCompositeOperation='source-over';c.translate(e.x,e.y);c.rotate(angle);
+ if(e.windup>0){const t=clamp(1-e.windup/.72);c.fillStyle='#ba604020';c.fillRect(0,-r,dist,r*2);c.strokeStyle='#edb08b';c.lineWidth=1.5;c.strokeRect(0,-r,dist,r*2);
+ c.strokeStyle='#ffe0ac';c.lineWidth=2;c.beginPath();for(let i=0;i<4;i++){const x=dist*(i+.5)/4;c.moveTo(x-7,-r*.6);c.lineTo(x,0);c.lineTo(x-7,r*.6);}c.stroke();
+ c.strokeStyle='#f1b18f';c.lineWidth=3;c.beginPath();c.moveTo(0,r);c.lineTo(dist*t,r);c.stroke();
+ }else if(e.charge>0&&!still){const t=clamp(e.charge/.44),l=Math.min(70,dist*(1-t));c.strokeStyle='#e6b29699';c.lineWidth=2;c.beginPath();for(let i=-1;i<=1;i++){c.moveTo(-r-4,i*r*.65);c.lineTo(-r-l,i*r*.85);}c.stroke();}
+ c.restore();
+}
+function castWarning(c,g,e){
+ const q=e.guardian;if(!q||q.windup<=0)return;const t=clamp(1-q.windup/Math.max(.01,q.windupTotal||1)),still=g.reducedMotion;
+ c.save();c.globalCompositeOperation='source-over';c.strokeStyle='#ffc1b7';c.lineWidth=1.8;
+ if(q.action==='slash'){const a=q.angle-Math.PI*.475,b=q.angle+Math.PI*.475,r=245;
+ c.globalAlpha=.7;c.strokeStyle='#ed9aa1';arc(c,e.x,e.y,r*.72,a,b);c.strokeStyle='#ffe1ba';arc(c,e.x,e.y,r,a,still?b:a+(b-a)*t);
+ if(!still){const s=a+(b-a)*t;c.beginPath();c.moveTo(e.x+Math.cos(s)*r*.72,e.y+Math.sin(s)*r*.72);c.lineTo(e.x+Math.cos(s)*r,e.y+Math.sin(s)*r);c.stroke();}
+ }else if(q.action==='lances'||q.action==='salvo'){
+ const lanceAttack=q.action==='lances',o=N.Orbitals.origin(e,q.action),offsets=lanceAttack?[-.34,0,.34]:[0];
+ for(const off of offsets){const a=q.angle+off,r=lanceAttack?q.range:680,x=e.x+Math.cos(a)*r,y=e.y+(lanceAttack?-16:-35)+Math.sin(a)*r,dx=x-o.x,dy=y-o.y,l=Math.hypot(dx,dy)||1;
+ c.globalAlpha=.8;c.strokeStyle='#f8b8b7';c.beginPath();for(let i=0;i<4;i++){const k=still?(i+.5)/4:((i/4+t)%1),px=o.x+dx*k,py=o.y+dy*k;c.moveTo(px-dx/l*7-dy/l*5,py-dy/l*7+dx/l*5);c.lineTo(px,py);c.lineTo(px-dx/l*7+dy/l*5,py-dy/l*7-dx/l*5);}c.stroke();}
+ }else if(q.action==='crossfire'){
+ for(const side of [-1,1]){const a=q.angle+Math.PI/2,x=q.targetX+Math.cos(a)*260*side,y=q.targetY+Math.sin(a)*260*side;c.strokeStyle='#94dbe3';arc(c,x,y,36,still?0:t*TAU,(still?0:t*TAU)+Math.PI*1.6);c.strokeStyle='#ecb7b4';arc(c,x,y,45,-Math.PI/2,-Math.PI/2+t*TAU);}
+ }else if(q.action==='soulring'||q.action==='aegis'){
+ const r=q.action==='aegis'?82:100;const count=g.quality==='low'?4:8;for(let i=0;i<count;i++){const a=i*TAU/count+(still?0:t*.5),rr=r*(1-.35*t);c.save();c.translate(e.x+Math.cos(a)*rr,e.y-30+Math.sin(a)*rr*.75);c.rotate(a);shape(c,[[-5,-3],[5,0],[-5,3]],'#e2a5c755','#f3bfd5');c.restore();}
+ }
+ c.restore();
+}
+function ordinaryCast(c,e){
+ const g=e.game;if(!['cultist','wraith'].includes(e.type)||e.terrified||e.frozen>0||e.windup<=0)return;
+ const t=clamp(1-e.attackTimer/.65),o=N.Orbitals.origin(e,'hostile'),d=style(e.type),r=7+5*t;
+ c.save();c.globalCompositeOperation='source-over';c.translate(o.x,o.y);c.strokeStyle=d.rim;c.lineWidth=1.5;arc(c,0,0,r,-Math.PI/2,-Math.PI/2+t*TAU);c.rotate(g.reducedMotion?0:t*1.4);shape(c,[[0,-r*.65],[r*.65,0],[0,r*.65],[-r*.65,0]],d.dark,d.core);c.restore();
+}
+function effect(c,e,g){if(e.kind==='enemySlash'){slash(c,e,g);return true;}if(e.kind==='enemyLance'){lance(c,e,g);return true;}if(e.kind==='enemyPortal'){portal(c,e,g);return true;}if(e.kind==='shotImpact'){impact(c,e,g);return true;}if(e.kind==='fieldImpact'){fieldImpact(c,{...e,kind:e.fieldKind},g);return true;}return false;}
+N.HostileFX={styles,fieldStyles,projectileStyle,projectile,projectiles,field,falling,charge,castWarning,ordinaryCast,effect,clamp,arc,shape};
 })();

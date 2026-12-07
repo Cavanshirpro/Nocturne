@@ -275,10 +275,8 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       N.Presentation.lunarMark(c,this);N.Presentation.spellMarks(c,this);
       if(this.slow>0&&!(this.lunarMark>0)){c.strokeStyle='#b4deeb99';c.beginPath();c.arc(this.x,this.y-20,21,0,Math.PI*2);c.stroke();}
       if(this.burn>0){c.fillStyle='#e7a377';c.beginPath();c.arc(this.x+9,this.y-38,3,0,Math.PI*2);c.fill();}
+      N.HostileFX.charge(c,this);N.HostileFX.ordinaryCast(c,this);
       if(this.windup>0){
-        if(this.type==='hound'){
-          c.strokeStyle='#e3ae8c99';c.lineWidth=2;c.setLineDash([7,7]);c.beginPath();c.moveTo(this.x,this.y);c.lineTo(this.x+this.chargeX*185,this.y+this.chargeY*185);c.stroke();c.setLineDash([]);
-        }
         c.fillStyle='#eec99f';c.font='bold 20px Georgia';c.textAlign='center';c.fillText('!',this.x,this.y-88*s);
       }
       c.restore();

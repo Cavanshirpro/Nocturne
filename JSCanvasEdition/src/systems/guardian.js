@@ -69,23 +69,23 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       if(q.action==='salvo'){q.salvo=(angry?14:10)+(q.tier||0)*2;q.shotClock=0;q.shotIndex=0;}
       else if(q.action==='slash'){
         const reach=245,sweep=Math.PI*.95;
-        g.combat.effect('slash',e.x,e.y,q.angle,sweep,reach,'#f19ab0',.4);
+        g.combat.enemyEffect('enemySlash',e.x,e.y,reach,.4,{angle:q.angle,sweep});
         const a=Math.atan2(p.y-e.y,p.x-e.x),delta=Math.atan2(Math.sin(a-q.angle),Math.cos(a-q.angle));
         if(N.dist2(e,p)<(reach+p.radius)**2&&Math.abs(delta)<sweep/2)p.hurt(this.damage(e,.22,.38));
         g.combat.sound('slash');
       }else if(q.action==='aegis'){
-        this.ward(g,e);g.combat.effect('ring',e.x,e.y-30,0,0,95,'#c1a8f2',.6);g.combat.sound('lock');
+        this.ward(g,e);g.combat.enemyEffect('enemyPortal',e.x,e.y-30,95,.6,{style:'soulring'});g.combat.sound('lock');
       }else if(q.action==='soulring'){
         const count=(angry?14:10)+(q.tier||0)*2;
         for(let i=0;i<count;i++){const angle=q.angle+(i+.5)*Math.PI*2/count;g.combat.enemyShot(e.x,e.y-35,e.x+Math.cos(angle)*500,e.y-35+Math.sin(angle)*500,175,this.damage(e,.085,.14),e,'soulring');}
-        g.combat.effect('ring',e.x,e.y-25,0,0,180,'#c9a5f2',.6);g.combat.sound('soulstorm');
+        g.combat.enemyEffect('enemyPortal',e.x,e.y-25,180,.6,{style:'soulring'});g.combat.sound('soulstorm');
       }else if(q.action==='riftstep'){
-        g.combat.effect('ring',e.x,e.y-20,0,0,95,'#cfadf2',.4);e.x=q.destinationX;e.y=q.destinationY;
-        g.combat.effect('ring',e.x,e.y-20,0,0,95,'#cfadf2',.4);g.combat.sound('rift');
+        g.combat.enemyEffect('enemyPortal',e.x,e.y-20,95,.4,{style:'soulring'});e.x=q.destinationX;e.y=q.destinationY;
+        g.combat.enemyEffect('enemyPortal',e.x,e.y-20,95,.4,{style:'soulring'});g.combat.sound('rift');
       }else if(q.action==='lances'){
         for(const offset of [-.34,0,.34]){
           const a=q.angle+offset,x=e.x+Math.cos(a)*q.range,y=e.y+Math.sin(a)*q.range;
-          const o=N.Orbitals.origin(e,'lances');g.combat.effect('lance',o.x,o.y,x,y-16,12,'#e6b4db',.4);
+          const o=N.Orbitals.origin(e,'lances');g.combat.enemyEffect('enemyLance',o.x,o.y,12,.4,{x2:x,y2:y-16});
           if(N.segmentDistance2(o.x,o.y,x,y-16,p.x,p.y-12)<(p.radius+12)**2)p.hurt(this.damage(e,.26,.32));
         }
         g.combat.sound('lance');
@@ -93,7 +93,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         for(const side of [-1,1]){const x=q.targetX+Math.cos(q.angle+Math.PI/2)*260*side,y=q.targetY+Math.sin(q.angle+Math.PI/2)*260*side;
           const a=Math.atan2(q.targetY-y,q.targetX-x),count=5+q.tier;
           for(let i=0;i<count;i++){const theta=a+(i-(count-1)/2)*.16;g.combat.enemyShot(x,y,x+Math.cos(theta)*600,y+Math.sin(theta)*600,220+q.tier*20,this.damage(e,.18,.22),e,'crossfire',true);}
-          g.combat.effect('ring',x,y,0,0,50,'#a9def0',.5);
+          g.combat.enemyEffect('enemyPortal',x,y,50,.5,{style:'crossfire'});
         }
       }else if(q.action==='voidseal'){
         // The seal ends before a separately warned follow-up; mobility and Aegis remain usable.
@@ -155,7 +155,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         if(q.action==='lances'){c.setLineDash([]);c.lineWidth=24;c.strokeStyle='#ed887725';c.stroke();c.lineWidth=1.8;c.strokeStyle='#f0a08e';}c.stroke();c.setLineDash([]);c.textAlign='center';c.font='bold 11px Arial';c.fillStyle='#ffd8dc';c.strokeStyle='#11151d';c.lineWidth=3;
         c.strokeText(names[q.action],e.x,e.y-246);c.fillText(names[q.action],e.x,e.y-246);
       }
-      c.restore();
+      c.restore();N.HostileFX.castWarning(c,g,e);
     }
   };
 })();
