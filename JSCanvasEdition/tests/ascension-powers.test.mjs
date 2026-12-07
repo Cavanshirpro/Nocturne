@@ -32,7 +32,7 @@ function driveObjectiveTrial(N,g){
     }else{
       const core=A.target(g),id=A.requiredSpell(g);p.x=core.x-100;p.y=core.y;
       if(p.progress.specialRemaining<=0&&!g.abilities.charging){assert.ok(g.abilities.select(id));assert.ok(g.abilities.begin());}
-      if(g.abilities.charging&&g.abilities.charge>=s.charge*1.2&&(s.kind!=='echo'||core.open)){
+      if(g.abilities.charging&&g.abilities.charge>=s.charge*1.2&&(s.kind!=='echo'||core.counterReady)){
         g.input.aim={active:true,x:(core.x-g.camera.x)*g.zoom+g.width/2,y:(core.y-g.camera.y)*g.zoom+g.height/2};
         assert.ok(g.abilities.release());
       }

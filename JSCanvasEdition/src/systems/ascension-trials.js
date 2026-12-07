@@ -50,13 +50,13 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
       if(s.kind==='seal')return 'Hold the marked seal · '+a.progress+'/'+s.count+' · '+a.hold.toFixed(1)+'/'+s.hold.toFixed(1)+'s';
       if(s.kind==='guard')return 'Stay inside the central circle · Aegis (E) in final 1.2s · '+a.progress+'/'+s.count+' · pulse '+Math.max(0,this.pulseAt(a)-a.time).toFixed(1)+'s';
       const boss=s.kind==='echo'?N.AscensionGuardian.state(this.current(g),s,a):null;
-      return (boss?(boss.open?'EXPOSED '+boss.until.toFixed(1)+'s':'SHIELDED · '+boss.label+' · '+boss.until.toFixed(1)+'s')+' · ':'')+N.SPECIALS[this.requiredSpell(g)].name+' · charge '+Math.ceil(s.charge*100)+'% · aim at core · '+a.progress+'/'+s.count;
+      return (boss?(boss.counterReady?'EXPOSED '+boss.until.toFixed(1)+'s':boss.open?'COUNTER SPENT '+boss.until.toFixed(1)+'s':'SHIELDED · '+boss.label+' · '+boss.until.toFixed(1)+'s')+' · ':'')+N.SPECIALS[this.requiredSpell(g)].name+' · charge '+Math.ceil(s.charge*100)+'% · aim at core · '+a.progress+'/'+s.count;
     },
     remaining(g){const a=g.player.ascension.pendingTrial?.arena,s=this.stage(g),c=this.current(g);return a&&s?Math.max(0,s.limit-a.time):Math.max(0,(c?.duration||0)-(g.player.ascension.pendingTrial?.elapsed||0));},
     ritual(g,id,charge,target){
       const t=g.player.ascension.pendingTrial,a=t?.arena,s=this.stage(g),p=g.player;
       if(!a||!s||!['ritual','echo'].includes(s.kind)||a.progress>=s.count||id!==this.requiredSpell(g)||charge+1e-9<s.charge)return false;
-      const core=this.target(g);if(s.kind==='echo'&&!core.open){g.ui.toast('Guardian shielded. Wait for the exposed window.');return false;}
+      const core=this.target(g);if(s.kind==='echo'&&!core.counterReady){g.ui.toast(core.open?'Counter already used. Wait for the next attack.':'Guardian shielded. Wait for the exposed window.');return false;}
       const dx=core.x-p.x,dy=core.y-p.y,d=Math.hypot(dx,dy),angle=Math.atan2(target.y-p.y,target.x-p.x),rank=p.progress.arsenal[id];
       let hit=false;
       if(id==='slash')hit=d<=170+rank*10+charge*110+core.radius&&Math.abs(angleDelta(Math.atan2(dy,dx),angle))<=Math.PI*(.65+charge*.55)/2+Math.asin(Math.min(1,core.radius/(d||1)));
@@ -65,6 +65,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
         hit=d<=240+charge*90;
       }
       if(!hit){g.ui.toast('Ritual missed the core.');return false;}
+      if(s.kind==='echo')a.counterCycle=core.cycle;
       a.progress++;g.combat.effect('ring',core.x,core.y,0,0,70,'#e8c6ff',.5);
       g.ui.toast('Core resonance '+a.progress+'/'+s.count);return true;
     },
@@ -84,7 +85,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
       g.checkpoint('intermission');return true;
     },
     nextStage(g,t,c){
-      const a=t.arena;a.index++;a.time=0;a.progress=0;a.hold=0;a.armed=false;delete a.attackCycle;a.firstPulse=this.stage(g)?.kind==='guard'?Math.max(4,g.player.progress.aegisRemaining+1.5):4;t.warningClock=0;g.combat.clear();g.abilities.cancel();
+      const a=t.arena;a.index++;a.time=0;a.progress=0;a.hold=0;a.armed=false;delete a.attackCycle;delete a.counterCycle;a.firstPulse=this.stage(g)?.kind==='guard'?Math.max(4,g.player.progress.aegisRemaining+1.5):4;t.warningClock=0;g.combat.clear();g.abilities.cancel();
       if(a.index===c.stages.length)return this.finish(g,'completed','All Ascension objectives mastered.');
       this.announce(g);return true;
     },

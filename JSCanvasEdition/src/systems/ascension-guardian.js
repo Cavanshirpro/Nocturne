@@ -18,7 +18,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
       const exposure=profile.windup+.32,open=time>=exposure;
       const pattern=profile.patterns[(cycle+(s.name==='Sovereign Core'?1:0))%profile.patterns.length];
       const angle=a.index*.85+cycle*1.73+Math.min(1,time/exposure)*1.73;
-      return {profile,cycle,time,open,pattern,label:labels[pattern],x:a.x+Math.cos(angle)*profile.orbit,y:a.y+Math.sin(angle)*profile.orbit,radius:36,until:open?profile.cycle-time:exposure-time};
+      return {profile,cycle,time,open,counterReady:open&&a.counterCycle!==cycle,pattern,label:labels[pattern],x:a.x+Math.cos(angle)*profile.orbit,y:a.y+Math.sin(angle)*profile.orbit,radius:36,until:open?profile.cycle-time:exposure-time};
     },
     arenaRadius(c,s,a){
       if(s.kind!=='echo')return c.arenaRadius;
@@ -40,7 +40,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
       g.ui.toast(b.label+' · evade, then counter');
     },
     draw(g,ctx,c,s,a){
-      const b=this.state(c,s,a),color=b.open?'#b8eedc':'#e3a0b5';
+      const b=this.state(c,s,a),color=b.counterReady?'#b8eedc':b.open?'#d9c18a':'#e3a0b5';
       ctx.save();ctx.translate(b.x,b.y);
       ctx.strokeStyle=color;ctx.fillStyle=b.open?'#3f786d88':'#5f344fbb';ctx.lineWidth=3;
       ctx.beginPath();for(let i=0;i<8;i++){const angle=i*TAU/8-Math.PI/2,r=i%2===0?39:25,x=Math.cos(angle)*r,y=Math.sin(angle)*r;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.closePath();ctx.fill();ctx.stroke();
@@ -49,7 +49,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
       const width=Math.min(16,132/s.count),start=-s.count*width/2;
       for(let i=0;i<s.count;i++){ctx.fillStyle=i<a.progress?'#353b44':color;ctx.fillRect(start+i*width,-61,width-2,5);}
       ctx.font='bold 12px Arial';ctx.textAlign='center';ctx.fillStyle=color;ctx.fillText(b.profile.name.toUpperCase(),0,-72);
-      ctx.fillText(b.open?'EXPOSED · '+b.until.toFixed(1)+'s':'SHIELDED · '+b.label,0,65);
+      ctx.fillText(b.counterReady?'EXPOSED · '+b.until.toFixed(1)+'s':b.open?'COUNTER SPENT · '+b.until.toFixed(1)+'s':'SHIELDED · '+b.label,0,65);
       ctx.restore();
     }
   };
