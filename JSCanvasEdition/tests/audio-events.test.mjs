@@ -25,3 +25,9 @@ test('every guardian attack and special charge has a defined sound recipe',()=>{
  for(const k of ['Salvo','Meteors','Slash','Aegis','Soulring','Riftstep','Lances','Starfall','Crossfire','Shockwave','Voidseal'])assert.ok(s['boss'+k],k);
  for(const k of Object.keys(N.SPECIALS))assert.ok(s[k+'Charge'],k);
 });
+
+test('every evolved spell and named reaction has its own recipe',()=>{
+ const {N}=createHarness(),s=N.AudioEngine.SOUNDS;
+ for(const id of N.SPELL_IDS)assert.ok(s[id==='orbit'?'cinderHalo':id==='meteor'?'solarShock':id+'Evolved'],id);
+ for(const name of N.SpellReactions.names)assert.ok(s['reaction'+name.replaceAll(' ','')],name);
+});

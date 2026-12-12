@@ -81,7 +81,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         burst:{count:(4+rank)*count,span:1.05,damage:.55+.08*rank,speed:p.projectileSpeed*.9,range:280+rank*8,pierce:p.pierce+(evolved?1:0),expose:evolved?2:0},
         glacier:{count,span:Math.min(1.2,(count-1)*.1),damage:.9+.16*rank,speed:p.projectileSpeed*.78,range:N.boltTravel(p),pierce:0,blast:70+rank*6,freeze:evolved?.6:0}
       }[id];
-      this.launchVolley({angle,...spec,source:id,color:N.WEAPONS[id].color,weight,origin});this.sound(id);if(id!=='rapid')this.effect('muzzle',origin.x,origin.y,0,0,id==='cannon'?32:18,N.WEAPONS[id].color,.18);
+      this.launchVolley({angle,...spec,source:id,color:N.WEAPONS[id].color,weight,origin});this.sound(evolved?id+'Evolved':id,origin.x);if(id!=='rapid')this.effect('muzzle',origin.x,origin.y,0,0,id==='cannon'?32:18,N.WEAPONS[id].color,.18);
       else if(!this.effects.active.some(e=>e.kind==='rapidMuzzle'))this.effect('rapidMuzzle',origin.x,origin.y,0,0,8,N.WEAPONS[id].color,.10);
     }
     spellHit(enemy,multiplier,source){const p=this.game.player,roll=N.critRoll(p);enemy.hit(p.damage*multiplier*roll.multiplier,roll.crit,0,0,source);}
@@ -129,12 +129,12 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         if(evolved&&current.alive)current.frozen=Math.max(current.frozen,current.boss?.04:.2);
         from=current;const range=(evolved?210:170)+10*(rank-1);current=rank>=4?this.priorityTarget(current,range,seen,e=>1+.3*(e.conductiveStacks||0)+(e.crystal>0?.6:0)):this.nearest(current,range,seen);
       }
-      if(seen.size){this.sound('lightning');}
+      if(seen.size){this.sound(evolved?'lightningEvolved':'lightning');}
     }
     nova(weight=1){
       const p=this.game.player,rank=p.weapons.nova,radius=100+17*rank;
       this.effect('frostNova',p.x,p.y,0,0,radius,'#b6d6ef',.55);
-      this.sound('nova');this.emit('nova',{x:p.x,y:p.y-6});this.burst(p.x,p.y-6,12,'#bfdceb','frost');
+      this.sound(p.evolved('nova')?'novaEvolved':'nova');this.emit('nova',{x:p.x,y:p.y-6});this.burst(p.x,p.y-6,12,'#bfdceb','frost');
       this.game.hash.query(p.x-radius-45,p.y-radius-45,p.x+radius+45,p.y+radius+45,this.areaCandidates);
       for(const e of this.areaCandidates)if(e.alive&&e.spawnDelay<=0&&N.dist2(p,e)<(radius+e.radius)**2){
         this.spellHit(e,weight*(.7+.2*rank),'nova');e.slow=Math.max(e.slow,1.35);if(p.evolved('nova'))e.frozen=Math.max(e.frozen,e.boss?.1:.5);if(e.alive&&rank>=3&&!e.boss){const dx=e.x-p.x,dy=e.y-p.y,d=Math.hypot(dx,dy)||1;e.knockX+=dx/d*Math.min(50,12+rank*2);e.knockY+=dy/d*Math.min(50,12+rank*2);}
@@ -168,12 +168,12 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       const g=this.game,p=g.player;
       if(phase.id==='waning'){
         if(e.alive){e.slow=Math.max(e.slow,e.boss?.25:1.5);if(source==='lunarFocus')e.frozen=Math.max(e.frozen,e.boss?.08:.65);}
-        if(source==='lunarFocus')this.lunarEffect('phaseWaning',e.x,e.y-12,0,0,65,phase.color,.55);
+        if(source==='lunarFocus'){this.sound('phaseWaning',e.x);this.lunarEffect('phaseWaning',e.x,e.y-12,0,0,65,phase.color,.55);}
         return;
       }
       const chain=phase.id==='waxing',radius=chain?100:Math.min(125,68+4*Math.sqrt(p.weapons.orbit)),max=chain?(source==='lunarFocus'?3:1):4;
       const nearby=this.lunarNearby(e,radius,max,excluded);
-      if(!chain)this.lunarEffect('phaseFull',e.x,e.y-12,0,0,radius,phase.color,.46);
+      if(!chain){this.sound('phaseFull',e.x);this.lunarEffect('phaseFull',e.x,e.y-12,0,0,radius,phase.color,.46);}else if(nearby.length)this.sound('phaseWaxing',e.x);
       for(const target of nearby){
         if(chain)this.lunarEffect('phaseChain',e.x,e.y-12,target.x,target.y-12,10,phase.color,.38);
         target.hit(damage*(chain?.4:.28)/nearby.length,false,0,0,source,true);
@@ -323,12 +323,12 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     lance(weight=1){
       const p=this.game.player,rangeTarget=400+14*(p.weapons.lance-1),target=p.weapons.lance>=4?this.priorityTarget(p,rangeTarget,null,e=>e.boss?2:e.elite?1.5:1):this.nearest(p,rangeTarget);if(!target)return;
       const angle=Math.atan2(target.y-p.y,target.x-p.x),range=410+14*(p.weapons.lance-1),x=p.x+Math.cos(angle)*range,y=p.y+Math.sin(angle)*range,width=9+p.weapons.lance*2;
-      const origin=this.emit('lance');this.effect('lance',origin.x,origin.y,x,y-16,width,'#e4c4fc',.24);this.sound('lance');
+      const origin=this.emit('lance');this.effect('lance',origin.x,origin.y,x,y-16,width,'#e4c4fc',.24);this.sound(p.evolved('lance')?'lanceEvolved':'lance',origin.x);
       const enemies=this.game.enemies.filter(e=>e.alive&&e.spawnDelay<=0&&N.segmentDistance2(origin.x,origin.y,x,y-16,e.x,e.y-12)<(e.radius+width)**2).sort((a,b)=>N.dist2(p,a)-N.dist2(p,b));
       for(const e of enemies.slice(0,2+p.weapons.lance)){this.spellHit(e,weight*(.8+.14*p.weapons.lance),'lance');if(p.evolved('lance'))e.exposed=2;}
     }
-    thorn(weight=1){const p=this.game.player,rank=p.weapons.thorn;this.addArea('thorn',p.x-p.lastX*55,p.y-p.lastY*55,74+rank*6+(p.evolved('thorn')?15:0),.12,3.2,p.damage*(.25+.07*rank),rank,p.evolved('thorn'),weight);this.emit('thorn',{x:p.x-p.lastX*55,y:p.y-p.lastY*55});this.sound('thorn');}
-    rift(weight=1){const p=this.game.player,target=this.nearest(p,350+10*(p.weapons.rift-1));if(!target)return;this.addArea('rift',target.x,target.y,90+p.weapons.rift*7,.2,2.2,p.damage*(.25+.08*p.weapons.rift),p.weapons.rift,p.evolved('rift'),weight);this.emit('rift',target);this.sound('rift');}
+    thorn(weight=1){const p=this.game.player,rank=p.weapons.thorn;this.addArea('thorn',p.x-p.lastX*55,p.y-p.lastY*55,74+rank*6+(p.evolved('thorn')?15:0),.12,3.2,p.damage*(.25+.07*rank),rank,p.evolved('thorn'),weight);this.emit('thorn',{x:p.x-p.lastX*55,y:p.y-p.lastY*55});this.sound(p.evolved('thorn')?'thornEvolved':'thorn');}
+    rift(weight=1){const p=this.game.player,target=this.nearest(p,350+10*(p.weapons.rift-1));if(!target)return;this.addArea('rift',target.x,target.y,90+p.weapons.rift*7,.2,2.2,p.damage*(.25+.08*p.weapons.rift),p.weapons.rift,p.evolved('rift'),weight);this.emit('rift',target);this.sound(p.evolved('rift')?'riftEvolved':'rift',target.x);}
     veilBloom(p){this.sound('veil',p.x);this.addArea('veil',p.x,p.y,42+8*p.progress.talents.veil,0,.7,0,1,false,1);}
     updateMeteor(a){
       const p=this.game.player,limit=a.evolved?2:1;

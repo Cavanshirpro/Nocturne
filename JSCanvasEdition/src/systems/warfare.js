@@ -37,7 +37,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       const q=e.guardian||e.tactics;
       if(!q||q.tier<1)return;
       q.dodgeCooldown=Math.max(0,q.dodgeCooldown-dt);q.aiClock=Math.max(-.18,q.aiClock-dt);
-      if(q.dodgeWindup>0){q.dodgeWindup=Math.max(0,q.dodgeWindup-dt);if(q.dodgeWindup===0)q.dodgeTime=.24;return;}
+      if(q.dodgeWindup>0){q.dodgeWindup=Math.max(0,q.dodgeWindup-dt);if(q.dodgeWindup===0){q.dodgeTime=.24;g.combat.sound('bossDodge',e.x);}return;}
       if(q.dodgeTime>0){const step=Math.min(dt,q.dodgeTime),speed=Math.min(850,380+q.tier*80);e.x+=q.dodgeX*speed*step;e.y+=q.dodgeY*speed*step;q.dodgeTime=Math.max(0,q.dodgeTime-dt);return;}
       if(q.aiClock>0||q.dodgeCooldown>0||q.windup>0||q.salvo>0)return;
       q.aiClock=.18;let threat=null;
