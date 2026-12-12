@@ -89,7 +89,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       if(q.aegisTime>0&&q.aegis>0){warded=Math.min(q.aegis,damage);q.aegis-=warded;damage-=warded;if(q.aegis===0)q.aegisTime=0;}
       const absorbed=Math.min(this.progress.shield,damage);this.progress.shield-=absorbed;damage-=absorbed;
       if(absorbed+warded>0)this.game.combat.effect('ring',this.x,this.y-10,0,0,38,'#d4dce5',.25);
-      if(damage<=0){this.invulnerable=.4;this.game.combat.number(this.x,this.y-45,'BLOCK','#c7daee');this.game.combat.sound('lock');return;}
+      if(damage<=0){this.invulnerable=.4;this.game.combat.number(this.x,this.y-45,'BLOCK','#c7daee');this.game.combat.sound('aegisBlock');return;}
       const actual=Math.min(this.hp,damage);
       this.hp=Math.max(0,this.hp-damage);this.invulnerable=.85;
       N.healthEvent(this,-actual);
@@ -165,9 +165,9 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       }
       if(this.type==='hound'&&this.frozen<=0&&!this.terrified){
         this.attackTimer-=dt;
-        if(this.windup>0){this.windup-=dt;movement=0;if(this.windup<=0){this.charge=.44;this.game.combat.dust(this.x,this.y);}}
+        if(this.windup>0){this.windup-=dt;movement=0;if(this.windup<=0){this.charge=.44;this.game.combat.sound('houndCharge',this.x);this.game.combat.dust(this.x,this.y);}}
         else if(this.charge>0){this.x+=this.chargeX*(370+this.level*3)*dt;this.y+=this.chargeY*(370+this.level*3)*dt;this.charge-=dt;movement=0;}
-        else if(this.attackTimer<=0&&len<330){this.windup=.72;this.chargeX=dx/len;this.chargeY=dy/len;this.attackTimer=3.8;}
+        else if(this.attackTimer<=0&&len<330){this.windup=.72;this.game.combat.sound('hostileWarn',this.x);this.chargeX=dx/len;this.chargeY=dy/len;this.attackTimer=3.8;}
       }
       if(this.type==='reaper'&&!this.terrified&&this.frozen<=0){this.attackTimer-=dt;if(this.attackTimer<=0&&len<220){this.game.combat.hazard(p.x,p.y,66,.9,this.damage,.35,{vfx:'reaper'});this.castTimer=.3;this.attackTimer=3.2;}}
       if(this.boss&&this.frozen<=0){
@@ -178,6 +178,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
         if(this.attackTimer<=0){
           const angry=this.hp<this.maxHp*.45;
           if(this.attackCount++%2===0){
+            this.game.combat.sound('bossMeteors',this.x);
             this.game.combat.hazard(p.x,p.y,90,1.1,this.damage,1.4,{meteor:true});
             if(angry)this.game.combat.hazard(p.x+N.rand(-180,180),p.y+N.rand(-140,140),85,1.4,this.damage,1.1,{meteor:true});
           }else{

@@ -220,7 +220,7 @@ run.onclick=async()=>{
   test('0.6.3 outer seal is visible in the phase HUD',()=>{g.player.x=g.sanctum.x+g.sanctum.radius+200;N.FinalGuardian.update(g,g.boss,.01);g.ui.hudFrame=3;g.ui.updateHUD();check(doc.querySelector('#boss-phase').textContent.includes('OUTER SEAL'),'Outer seal missing');g.draw();});
   test('0.7.0 grimoire draws a read-only current-costume portrait',()=>{g.reset();g.player.level=160;for(const id of N.SPELL_IDS)g.player.weapons[id]=8;g.player.progress.demonTime=5;g.player.progress.demonPower=3;const x=g.player.x,y=g.player.y;g.ui.toggleGrimoire();const c=doc.querySelector('#regalia-preview');check(c?.width===300&&c.height===320,'Portrait missing');check(c.getContext('2d').getImageData(0,0,300,320).data.some((v,i)=>i%4===3&&v>0),'Portrait is blank');check(g.player.x===x&&g.player.y===y,'Portrait moved player');g.ui.toggleGrimoire();});
   test('0.7.0 all twelve equipment parts and eleven ritual regions coexist',()=>{check(N.Appearance.player(g.player).spells.length===12,'Missing visible spell kit');check(win.NOCTURNE_RITUAL_ATLAS.columns===33&&g.images.demon_atlas_S.naturalWidth>0,'New atlases missing');g.quality='low';g.reducedMotion=true;g.draw();});
-  await testAsync('all 38 sound recipes render distinct, non-silent finite waveforms',async()=>{
+  await testAsync('all sound recipes render distinct, non-silent finite waveforms',async()=>{
     check(win.OfflineAudioContext,'Offline Web Audio unavailable');const signatures=new Set();
     for(const kind of Object.keys(N.AudioEngine.SOUNDS)){
       const context=new win.OfflineAudioContext(2,33075,22050),engine=new N.AudioEngine(g);engine.setEnabled(true);engine.attach(context);
@@ -229,7 +229,7 @@ run.onclick=async()=>{
       for(let i=0;i<samples.length;i++){const value=samples[i];check(Number.isFinite(value),'Invalid audio sample');energy+=value*value;peak=Math.max(peak,Math.abs(value));if(i%23===0)hash=Math.imul(hash^Math.round(value*1e7),16777619);}
       check(Math.sqrt(energy/samples.length)>1e-6,'Silent effect: '+kind);check(peak<=1,'Clipping: '+kind);signatures.add(hash);engine.dispose();
     }
-    check(signatures.size===38,'Sound recipes produced duplicate waveforms');
+    check(signatures.size===Object.keys(N.AudioEngine.SOUNDS).length,'Sound recipes produced duplicate waveforms');
   });
   test('0.7.2 right-click stays suppressed after a charging level-up',()=>{
     setup();g.player.progress.specialRemaining=0;g.abilities.begin();check(g.abilities.charging,'Charge did not start');

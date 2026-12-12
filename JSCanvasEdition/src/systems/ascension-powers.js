@@ -17,7 +17,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
     pulse(g,radius,weight,{expose=0,slow=0,freeze=0,ordinaryOnly=false}={}){
       const p=g.player;
       // One event on existing actions, no new projectiles, timers or area pools.
-      g.combat.effect('ring',p.x,p.y,0,0,radius,N.Ascension.tier(p).palette.primary,.35);
+      g.combat.sound('ascensionPulse',p.x);g.combat.effect('ring',p.x,p.y,0,0,radius,N.Ascension.tier(p).palette.primary,.35);
       for(const e of g.enemies){
         if(!e.alive||e.spawnDelay>0||ordinaryOnly&&e.boss||N.dist2(p,e)>(radius+e.radius)**2)continue;
         if(weight>0)e.hit(p.damage*weight,false,0,0,'ascension');

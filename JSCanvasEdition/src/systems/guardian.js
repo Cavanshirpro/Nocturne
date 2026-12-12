@@ -52,7 +52,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       q.windup=q.action==='salvo'?.9:['meteors','lances'].includes(q.action)?1.15:['soulring','riftstep'].includes(q.action)?1.1:1;
       if(['starfall','crossfire','shockwave','voidseal'].includes(q.action))q.windup=1.3;
       q.windupTotal=q.windup;q.lastAction=q.action;q.releaseTime=0;
-      e.castTimer=q.windup;g.combat.sound('warning');
+      e.castTimer=q.windup;g.combat.sound('bossWindup',e.x);
       if(q.action==='meteors'){
         const offsets=e.hp<e.maxHp*.4?[[0,0],[125,75],[-125,-75],[100,-110]]:[[0,0],[125,75],[-125,-75]];
         for(const [x,y] of offsets)g.combat.hazard(q.targetX+x,q.targetY+y,68,q.windup,this.damage(e,.16,.30),.3,{meteor:true});
@@ -66,29 +66,30 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
     },
     cast(g,e){
       const q=e.guardian,p=g.player,angry=e.hp<e.maxHp*.4;N.Orbitals.emit(e,q.action);
+      if(q.action!=='salvo'&&q.action!=='aegis')g.combat.sound('boss'+q.action[0].toUpperCase()+q.action.slice(1),e.x);
       if(q.action==='salvo'){q.salvo=(angry?14:10)+(q.tier||0)*2;q.shotClock=0;q.shotIndex=0;}
       else if(q.action==='slash'){
         const reach=245,sweep=Math.PI*.95;
         g.combat.enemyEffect('enemySlash',e.x,e.y,reach,.4,{angle:q.angle,sweep});
         const a=Math.atan2(p.y-e.y,p.x-e.x),delta=Math.atan2(Math.sin(a-q.angle),Math.cos(a-q.angle));
         if(N.dist2(e,p)<(reach+p.radius)**2&&Math.abs(delta)<sweep/2)p.hurt(this.damage(e,.22,.38));
-        g.combat.sound('slash');
+        
       }else if(q.action==='aegis'){
-        this.ward(g,e);g.combat.enemyEffect('enemyPortal',e.x,e.y-30,95,.6,{style:'soulring'});g.combat.sound('lock');
+        this.ward(g,e);g.combat.enemyEffect('enemyPortal',e.x,e.y-30,95,.6,{style:'soulring'});
       }else if(q.action==='soulring'){
         const count=(angry?14:10)+(q.tier||0)*2;
         for(let i=0;i<count;i++){const angle=q.angle+(i+.5)*Math.PI*2/count;g.combat.enemyShot(e.x,e.y-35,e.x+Math.cos(angle)*500,e.y-35+Math.sin(angle)*500,175,this.damage(e,.085,.14),e,'soulring');}
-        g.combat.enemyEffect('enemyPortal',e.x,e.y-25,180,.6,{style:'soulring'});g.combat.sound('soulstorm');
+        g.combat.enemyEffect('enemyPortal',e.x,e.y-25,180,.6,{style:'soulring'});
       }else if(q.action==='riftstep'){
         g.combat.enemyEffect('enemyPortal',e.x,e.y-20,95,.4,{style:'soulring'});e.x=q.destinationX;e.y=q.destinationY;
-        g.combat.enemyEffect('enemyPortal',e.x,e.y-20,95,.4,{style:'soulring'});g.combat.sound('rift');
+        g.combat.enemyEffect('enemyPortal',e.x,e.y-20,95,.4,{style:'soulring'});
       }else if(q.action==='lances'){
         for(const offset of [-.34,0,.34]){
           const a=q.angle+offset,x=e.x+Math.cos(a)*q.range,y=e.y+Math.sin(a)*q.range;
           const o=N.Orbitals.origin(e,'lances');g.combat.enemyEffect('enemyLance',o.x,o.y,12,.4,{x2:x,y2:y-16});
           if(N.segmentDistance2(o.x,o.y,x,y-16,p.x,p.y-12)<(p.radius+12)**2)p.hurt(this.damage(e,.26,.32));
         }
-        g.combat.sound('lance');
+        
       }else if(q.action==='crossfire'){
         for(const side of [-1,1]){const x=q.targetX+Math.cos(q.angle+Math.PI/2)*260*side,y=q.targetY+Math.sin(q.angle+Math.PI/2)*260*side;
           const a=Math.atan2(q.targetY-y,q.targetX-x),count=5+q.tier;
@@ -98,10 +99,10 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
       }else if(q.action==='voidseal'){
         // The seal ends before a separately warned follow-up; mobility and Aegis remain usable.
         for(const offset of [-90,90])g.combat.hazard(q.targetX+offset,q.targetY,65,.9,this.damage(e,.24,.28),.22);
-      }else g.combat.sound('meteor');
+      }
       q.lastAction=q.action;q.releaseTime=.55;q.action=null;q.cooldown=(angry?2.8:3.8)/(1+.45*(q.tier||0));
     },
-    ward(g,e){const q=e.guardian;q.ward=q.wardMax;q.wardTime=q.wardDuration;q.guardCooldown=9;q.burst=0;g.combat.sound('lock');},
+    ward(g,e){const q=e.guardian;q.ward=q.wardMax;q.wardTime=q.wardDuration;q.guardCooldown=9;q.burst=0;g.combat.sound('bossAegis',e.x);},
     update(g,e,dt){
       const q=e.guardian;
       q.releaseTime=Math.max(0,q.releaseTime-dt);q.guardCooldown=Math.max(0,q.guardCooldown-dt);q.burstClock=Math.max(0,q.burstClock-dt);if(q.burstClock===0)q.burst=0;
@@ -117,7 +118,7 @@ This file is part of Nocturne. See the distribution's LICENSE and NOTICE files.
           const a=q.angle+Math.sin(q.shotIndex*1.7)*.055;
           g.combat.enemyShot(e.x,e.y-35,e.x+Math.cos(a)*q.range,e.y-35+Math.sin(a)*q.range,260+(q.tier||0)*45,this.damage(e,.15,.22),e,'salvo');
           q.salvo--;q.shotIndex++;q.shotClock+=.12-.01*(q.tier||0);
-          g.combat.sound('fire',e.x);
+          
         }
         return;
       }
