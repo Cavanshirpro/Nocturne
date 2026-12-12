@@ -26,7 +26,7 @@ Copyright (C) 2026 Javanshir Gurbanzade. See LICENSE and NOTICE. */
     let dealt=strike(e,damage);
     if(radius)for(const t of near(g,e,radius,max))dealt+=strike(t,g.player.damage*scale*.5*resistance(t));
     if(dealt>0&&names.includes(name)){const stats=g.stats.reactions||(g.stats.reactions={});stats[name]=(stats[name]||0)+dealt;}
-    visual(g,e,name,color,radius||36);return true;
+    g.combat.sound('reaction'+name.replaceAll(' ',''),e.x);visual(g,e,name,color,radius||36);return true;
   }
   function stack(e,count,time){e[count]=Math.min(3,(e[count]||0)+1);e[time]=limits[time];return e[count];}
   function consume(e,count,time){e[count]=e[time]=0;}
